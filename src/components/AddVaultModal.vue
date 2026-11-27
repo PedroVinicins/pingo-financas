@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { ArrowRightLeft, Landmark, PiggyBank, ShieldCheck, X } from 'lucide-vue-next'
+import { Landmark, PiggyBank, ShieldCheck } from 'lucide-vue-next'
 import type { AutomaticReserveMode, AutomaticReserveRule, MonthlyReserveRule, NewVaultInput, VaultType } from '../types/finance'
 import { localizedDecimalToStorage } from '../services/localizedNumber'
 import LocalizedNumberInput from './LocalizedNumberInput.vue'
 import AppModal from './AppModal.vue'
+import AppSwitch from './AppSwitch.vue'
 
 defineProps<{ availableBalance: string }>()
 const emit = defineEmits<{
@@ -35,7 +36,14 @@ const form = reactive({
   monthlyDay: Math.min(28, new Date().getDate()),
 })
 
-const colors = ['#F97316', '#8B5CF6', '#0EA5E9', '#10B981', '#F43F5E', '#0F172A']
+const colors = [
+  { value: '#F97316', label: 'Laranja' },
+  { value: '#8B5CF6', label: 'Roxo' },
+  { value: '#0EA5E9', label: 'Azul' },
+  { value: '#10B981', label: 'Verde' },
+  { value: '#F43F5E', label: 'Rosa' },
+  { value: '#0F172A', label: 'Grafite' },
+]
 
 function decimal(value: string, allowZero = false) {
   let normalized: string
@@ -76,42 +84,288 @@ function submit() {
 </script>
 
 <template>
-  <AppModal as="form" aria-labelledby="add-vault-title" root-class="z-[70]" panel-class="p-5 sm:max-w-xl sm:p-6" @close="emit('close')" @submit="submit">
-      <div class="flex items-start justify-between gap-4">
-        <div><p class="text-sm font-bold text-amber-600">Pingo Cofres</p><h2 id="add-vault-title" class="break-words text-2xl font-black">Criar novo porquinho</h2></div>
-        <button type="button" class="pingo-modal-close" aria-label="Fechar" @click="emit('close')"><X :size="19" /></button>
+  <AppModal
+    as="form"
+    aria-labelledby="add-vault-title"
+    variant="stacked"
+    grabber
+    footer-sticky
+    root-class="z-[70]"
+    panel-class="sm:max-w-xl"
+    @close="emit('close')"
+    @submit="submit"
+  >
+    <!-- Header iOS: Cancelar | Criar porquinho | Salvar -->
+    <template #header>
+      <button
+        type="button"
+        class="text-[15px] font-normal text-brand"
+        @click="emit('close')"
+      >
+        Cancelar
+      </button>
+      <h2 id="add-vault-title" class="text-[17px] font-semibold text-ink">Criar porquinho</h2>
+      <button
+        type="submit"
+        class="text-[15px] font-semibold text-brand"
+      >
+        Salvar
+      </button>
+    </template>
+
+    <!-- Corpo rolável -->
+    <div class="grid gap-5 px-4 pb-6 pt-3">
+      <!-- Aviso -->
+      <div class="flex gap-3 rounded-[16px] bg-vault-soft p-4 text-[13px] leading-relaxed text-ink">
+        <ShieldCheck :size="18" class="mt-0.5 shrink-0 text-vault" />
+        <p>O Pingo apenas organiza os valores. Ele não movimenta dinheiro no banco.</p>
       </div>
 
-      <div class="mt-5 flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-        <ShieldCheck :size="20" class="mt-0.5 shrink-0" /><p>O Pingo apenas organiza os valores. Ele não movimenta dinheiro no banco.</p>
-      </div>
-
-      <div class="mt-5 grid gap-4 sm:grid-cols-2">
-        <label class="grid gap-1.5 text-sm font-semibold sm:col-span-2">Nome do cofre<input v-model="form.name" maxlength="50" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 dark:border-slate-700" placeholder="Ex.: Reserva de emergência" /></label>
-        <label class="grid gap-1.5 text-sm font-semibold">Banco / instituição<input v-model="form.institution" maxlength="60" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 dark:border-slate-700" placeholder="Ex.: Banco Inter" /></label>
-        <label class="grid gap-1.5 text-sm font-semibold">Tipo<select v-model="form.type" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 dark:border-slate-700"><option value="piggy_bank">Porquinho</option><option value="box">Caixinha</option><option value="savings">Poupança</option><option value="investment">Investimento</option><option value="cash">Dinheiro físico</option></select></label>
-        <label class="grid gap-1.5 text-sm font-semibold">Meta <span class="font-normal text-slate-400">(opcional)</span><LocalizedNumberInput v-model="form.targetAmount" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 dark:border-slate-700" placeholder="3.000,00" /></label>
-        <label class="grid gap-1.5 text-sm font-semibold sm:col-span-2">Rentabilidade estimada ao ano <span class="font-normal text-slate-400">(opcional)</span><LocalizedNumberInput v-model="form.annualYieldRate" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 dark:border-slate-700" placeholder="Ex.: 12,00%" /></label>
-      </div>
-
-      <section class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/25">
-        <div class="flex items-center gap-2"><ArrowRightLeft :size="18" class="text-amber-700" /><p class="text-sm font-black">Como o porquinho deve começar?</p></div>
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" class="rounded-xl border px-3 py-2.5 text-sm font-black" :class="form.transferNow ? 'border-amber-500 bg-white text-amber-800 dark:bg-slate-900' : 'border-amber-200 text-slate-500 dark:border-amber-900'" @click="form.transferNow = true">Transferir agora</button>
-          <button type="button" class="rounded-xl border px-3 py-2.5 text-sm font-black" :class="!form.transferNow ? 'border-amber-500 bg-white text-amber-800 dark:bg-slate-900' : 'border-amber-200 text-slate-500 dark:border-amber-900'" @click="form.transferNow = false">Criar vazio</button>
+      <!-- Prévia do porquinho -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Prévia</p>
+        <div
+          class="rounded-[20px] p-5 text-white shadow-card"
+          :style="{ background: `linear-gradient(135deg, ${form.color}, ${form.color}B8)` }"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-4xl">{{ form.emoji || '🐷' }}</span>
+            <PiggyBank :size="24" class="opacity-70" />
+          </div>
+          <p class="mt-5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/70">Meu cofre</p>
+          <p class="mt-1 text-2xl font-semibold">{{ form.name || 'Meu porquinho' }}</p>
+          <p class="mt-1 text-[13px] text-white/70">{{ form.institution || 'Minha instituição' }}</p>
         </div>
-        <label v-if="form.transferNow" class="mt-4 grid gap-1.5 text-sm font-semibold">Quanto transferir da conta?<LocalizedNumberInput v-model="form.initialBalance" class="rounded-xl border border-amber-200 bg-white px-3 py-3 text-xl font-black dark:border-amber-900 dark:bg-slate-900" placeholder="0,00" /><span class="flex items-center gap-1.5 text-xs font-normal text-slate-500"><Landmark :size="13" /> Disponível na conta: {{ availableBalance }}</span></label>
-        <div v-else class="mt-4 flex items-center gap-2 rounded-xl bg-white/70 p-3 text-xs text-slate-500 dark:bg-slate-900/70"><PiggyBank :size="17" /><p>O porquinho será criado com R$ 0,00. Você poderá transferir depois.</p></div>
       </section>
 
-      <section class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/25"><label class="flex cursor-pointer items-start gap-3"><input v-model="form.automaticEnabled" type="checkbox" class="mt-1 size-4 accent-emerald-600" /><span><strong class="block text-sm">Guardar quando entrar dinheiro</strong><span class="mt-1 block text-xs text-slate-500">A partir da próxima entrada, o Pingo separa automaticamente uma parte.</span></span></label><div v-if="form.automaticEnabled" class="mt-4 grid grid-cols-2 gap-2"><select v-model="form.automaticMode" class="rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm font-bold dark:border-emerald-900 dark:bg-slate-900"><option value="percentage">% da entrada</option><option value="fixed">Valor fixo</option></select><LocalizedNumberInput v-model="form.automaticValue" class="rounded-xl border border-emerald-200 bg-white px-3 py-2.5 font-bold dark:border-emerald-900 dark:bg-slate-900" :placeholder="form.automaticMode === 'percentage' ? '10,00%' : '50,00'" /></div></section>
+      <!-- Lista agrupada: dados -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Nome</span>
+            <input
+              v-model="form.name"
+              maxlength="50"
+              placeholder="Reserva de emergência"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Instituição</span>
+            <input
+              v-model="form.institution"
+              maxlength="60"
+              placeholder="Nubank"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Tipo</span>
+            <select
+              v-model="form.type"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink focus:outline-none"
+            >
+              <option value="piggy_bank">Porquinho</option>
+              <option value="box">Caixinha</option>
+              <option value="savings">Poupança</option>
+              <option value="investment">Investimento</option>
+              <option value="cash">Dinheiro físico</option>
+            </select>
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Meta</span>
+            <LocalizedNumberInput
+              v-model="form.targetAmount"
+              placeholder="R$ 1.800,00"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 px-4 py-3 last:border-b-0">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Rentabilidade</span>
+            <LocalizedNumberInput
+              v-model="form.annualYieldRate"
+              placeholder="10,5%"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+        </div>
+      </section>
 
-      <section class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/25"><label class="flex cursor-pointer items-start gap-3"><input v-model="form.monthlyEnabled" type="checkbox" class="mt-1 size-4 accent-amber-600" /><span><strong class="block text-sm">Guardar automaticamente todo mês</strong><span class="mt-1 block text-xs text-slate-500">Agenda a primeira reserva para o próximo dia escolhido. Ativar não transfere o valor agora.</span></span></label><div v-if="form.monthlyEnabled" class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_90px]"><select v-model="form.monthlyMode" class="rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-sm font-bold dark:border-amber-900 dark:bg-slate-900"><option value="fixed">Valor fixo</option><option value="percentage">% do saldo</option></select><LocalizedNumberInput v-model="form.monthlyValue" class="rounded-xl border border-amber-200 bg-white px-3 py-2.5 font-bold dark:border-amber-900 dark:bg-slate-900" :placeholder="form.monthlyMode === 'percentage' ? '10,00%' : '50,00'" /><label class="grid gap-1 text-xs font-bold">Dia<input v-model.number="form.monthlyDay" type="number" min="1" max="28" class="rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-sm dark:border-amber-900 dark:bg-slate-900" /></label></div></section>
+      <!-- Como começar -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Como o porquinho deve começar?</p>
+        <div class="grid grid-cols-2 gap-1 rounded-[14px] bg-muted p-1">
+          <button
+            type="button"
+            class="min-h-11 rounded-[10px] px-3 text-[13px] font-semibold transition"
+            :class="form.transferNow ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+            @click="form.transferNow = true"
+          >
+            Transferir agora
+          </button>
+          <button
+            type="button"
+            class="min-h-11 rounded-[10px] px-3 text-[13px] font-semibold transition"
+            :class="!form.transferNow ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+            @click="form.transferNow = false"
+          >
+            Criar vazio
+          </button>
+        </div>
 
-      <div class="mt-5 flex items-center gap-3"><Landmark :size="18" /><p class="text-sm font-black">Cor e ícone</p></div>
-      <div class="mt-2 flex flex-wrap gap-2"><button v-for="color in colors" :key="color" type="button" class="size-10 rounded-full border-4" :class="form.color === color ? 'border-slate-950 dark:border-white' : 'border-transparent'" :style="{ backgroundColor: color }" @click="form.color = color"></button><input v-model="form.emoji" maxlength="4" class="h-10 w-16 rounded-xl border border-slate-200 bg-transparent text-center text-xl dark:border-slate-700" aria-label="Emoji do cofre" /></div>
+        <div v-if="form.transferNow" class="mt-3 overflow-hidden rounded-[20px] bg-surface">
+          <div class="flex items-center gap-3 px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Valor inicial</span>
+            <LocalizedNumberInput
+              v-model="form.initialBalance"
+              placeholder="R$ 0,00"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] font-semibold text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </div>
+          <p class="flex items-center gap-1.5 border-t border-line px-4 py-3 text-[12px] text-subtle">
+            <Landmark :size="13" /> Disponível na conta: {{ availableBalance }}
+          </p>
+        </div>
+        <div v-else class="mt-3 flex items-center gap-2 rounded-[16px] bg-muted p-3 text-[12px] text-subtle">
+          <PiggyBank :size="17" />
+          <p>O porquinho será criado com R$ 0,00. Você poderá transferir depois.</p>
+        </div>
+      </section>
 
-      <p v-if="error" class="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{{ error }}</p>
-      <div class="pingo-modal-footer mt-6"><button class="btn min-h-12 w-full rounded-2xl border-0 bg-slate-950 font-black text-white dark:bg-amber-400 dark:text-slate-950">{{ form.transferNow ? 'Criar e transferir' : 'Criar porquinho vazio' }}</button></div>
+      <!-- Reserva automática -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <div class="min-w-0">
+              <p class="text-[15px] text-ink">Reserva automática</p>
+              <p class="text-[12px] text-subtle">A partir da próxima entrada, o Pingo separa automaticamente uma parte.</p>
+            </div>
+            <AppSwitch v-model="form.automaticEnabled" label="Reserva automática" />
+          </div>
+          <div v-if="form.automaticEnabled" class="grid gap-3 px-4 py-3">
+            <div class="grid grid-cols-2 gap-1 rounded-[14px] bg-muted p-1">
+              <button
+                type="button"
+                class="min-h-10 rounded-[10px] px-2 text-[13px] font-semibold transition"
+                :class="form.automaticMode === 'percentage' ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+                @click="form.automaticMode = 'percentage'"
+              >
+                %
+              </button>
+              <button
+                type="button"
+                class="min-h-10 rounded-[10px] px-2 text-[13px] font-semibold transition"
+                :class="form.automaticMode === 'fixed' ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+                @click="form.automaticMode = 'fixed'"
+              >
+                R$
+              </button>
+            </div>
+            <LocalizedNumberInput
+              v-model="form.automaticValue"
+              :placeholder="form.automaticMode === 'percentage' ? '10,00' : '50,00'"
+              class="h-11 w-full rounded-[12px] border border-line bg-canvas px-3 text-right text-[15px] font-semibold text-ink focus:border-brand focus:outline-none"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Reserva mensal -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <div class="min-w-0">
+              <p class="text-[15px] text-ink">Reserva mensal</p>
+              <p class="text-[12px] text-subtle">Agenda a primeira reserva para o próximo dia escolhido. Ativar não transfere o valor agora.</p>
+            </div>
+            <AppSwitch v-model="form.monthlyEnabled" label="Reserva mensal" />
+          </div>
+          <div v-if="form.monthlyEnabled" class="grid gap-3 px-4 py-3">
+            <div class="grid grid-cols-2 gap-1 rounded-[14px] bg-muted p-1">
+              <button
+                type="button"
+                class="min-h-10 rounded-[10px] px-2 text-[13px] font-semibold transition"
+                :class="form.monthlyMode === 'fixed' ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+                @click="form.monthlyMode = 'fixed'"
+              >
+                R$
+              </button>
+              <button
+                type="button"
+                class="min-h-10 rounded-[10px] px-2 text-[13px] font-semibold transition"
+                :class="form.monthlyMode === 'percentage' ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+                @click="form.monthlyMode = 'percentage'"
+              >
+                % do saldo
+              </button>
+            </div>
+            <div class="grid grid-cols-[1fr_100px] gap-3">
+              <LocalizedNumberInput
+                v-model="form.monthlyValue"
+                :placeholder="form.monthlyMode === 'percentage' ? '10,00' : '50,00'"
+                class="h-11 w-full rounded-[12px] border border-line bg-canvas px-3 text-right text-[15px] font-semibold text-ink focus:border-brand focus:outline-none"
+              />
+              <label class="grid gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Dia</span>
+                <input
+                  v-model.number="form.monthlyDay"
+                  type="number"
+                  min="1"
+                  max="28"
+                  class="h-11 w-full rounded-[12px] border border-line bg-canvas px-3 text-center text-[15px] font-semibold text-ink focus:border-brand focus:outline-none"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cor -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Cor</p>
+        <div class="flex flex-wrap gap-3">
+          <button
+            v-for="color in colors"
+            :key="color.value"
+            type="button"
+            class="grid size-11 place-items-center rounded-full transition"
+            :class="form.color === color.value ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''"
+            :aria-label="color.label"
+            :aria-pressed="form.color === color.value"
+            @click="form.color = color.value"
+          >
+            <span class="block size-9 rounded-full" :style="{ backgroundColor: color.value }" />
+          </button>
+        </div>
+      </section>
+
+      <!-- Emoji -->
+      <section>
+        <label class="flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3">
+          <span class="w-28 shrink-0 text-[15px] text-ink">Emoji</span>
+          <input
+            v-model="form.emoji"
+            maxlength="4"
+            class="min-w-0 flex-1 bg-transparent text-right text-xl text-ink focus:outline-none"
+            aria-label="Emoji do cofre"
+          />
+        </label>
+      </section>
+
+      <!-- Erro -->
+      <p v-if="error" class="rounded-[12px] bg-danger-soft p-3 text-[13px] font-medium text-danger" role="alert">
+        {{ error }}
+      </p>
+    </div>
+
+    <!-- Rodapé sticky -->
+    <template #footer>
+      <button
+        type="submit"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed"
+      >
+        {{ form.transferNow ? 'Criar e transferir' : 'Criar porquinho vazio' }}
+      </button>
+    </template>
   </AppModal>
 </template>

@@ -51,86 +51,82 @@ const cardStyle = computed(() => {
 
 const networkLabel = computed(() => {
   switch (props.card.network) {
-    case 'mastercard':
-      return 'mastercard'
-    case 'visa':
-      return 'VISA'
-    case 'elo':
-      return 'elo'
-    default:
-      return 'DÉBITO'
+    case 'mastercard': return 'mastercard'
+    case 'visa': return 'VISA'
+    case 'elo': return 'elo'
+    default: return 'DÉBITO'
   }
 })
 </script>
 
 <template>
   <article
-    class="relative isolate aspect-[1.586/1] w-full overflow-hidden rounded-[1.75rem] p-5 text-white shadow-2xl ring-1 ring-white/20 transition-all duration-300 sm:p-6"
+    class="relative isolate aspect-[1.586/1] w-full overflow-hidden rounded-[24px] p-5 text-white shadow-float ring-1 ring-black/5 transition-all duration-300 sm:p-6"
     :class="compact ? 'max-w-[320px]' : 'max-w-[360px]'"
     :style="cardStyle"
   >
-    <!-- Elementos Decorativos de Brilho -->
-    <div class="absolute -right-12 -top-16 -z-10 size-48 rounded-full bg-white/10 blur-2xl"></div>
-    <div class="absolute -bottom-20 -left-16 -z-10 size-56 rounded-full bg-black/15 blur-2xl"></div>
+    <!-- Brilhos decorativos -->
+    <div class="absolute -right-12 -top-16 -z-10 size-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+    <div class="absolute -bottom-20 -left-16 -z-10 size-56 rounded-full bg-black/15 blur-2xl" aria-hidden="true" />
 
-    <!-- Sticker / Emoji Embutido -->
+    <!-- Emoji / Sticker -->
     <div
       v-if="card.emoji"
       class="absolute right-5 top-14 rotate-6 text-5xl drop-shadow-lg transition-transform duration-300 hover:scale-110 sm:right-6 sm:top-16"
+      aria-hidden="true"
     >
       {{ card.emoji }}
     </div>
 
-    <!-- Cabeçalho do Cartão -->
+    <!-- Cabeçalho: banco / apelido + selo + contactless -->
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0 pr-8">
-        <p class="truncate text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
+        <p class="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
           {{ card.issuer || 'Banco' }}
         </p>
-        <p class="mt-0.5 truncate text-lg font-black leading-tight">
+        <p class="mt-0.5 truncate text-[17px] font-bold leading-tight">
           {{ card.name || 'Cartão sem nome' }}
         </p>
       </div>
-
       <div class="flex shrink-0 items-center gap-2">
         <span
           v-if="card.isDefault"
-          class="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold backdrop-blur-md shadow-sm"
+          class="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold shadow-sm backdrop-blur-md"
         >
-          <Star :size="10" fill="currentColor" /> Principal
+          <Star :size="10" fill="currentColor" aria-hidden="true" /> Principal
         </span>
-        <Wifi :size="20" class="rotate-90 text-white/85" />
+        <Wifi :size="20" class="rotate-90 text-white/85" aria-hidden="true" />
       </div>
     </div>
 
-    <!-- Chip EMV do Cartão -->
-    <div class="mt-5 h-8 w-11 rounded-lg bg-gradient-to-br from-amber-100 via-amber-300 to-amber-500 shadow-inner ring-1 ring-black/20"></div>
+    <!-- Chip EMV -->
+    <div class="mt-5 h-8 w-11 rounded-[8px] bg-gradient-to-br from-amber-100 via-amber-300 to-amber-500 shadow-inner ring-1 ring-black/20" aria-hidden="true" />
 
-    <!-- Rodapé: Número / Nome / Bandeira -->
+    <!-- Rodapé: número / titular / bandeira -->
     <div class="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 sm:inset-x-6 sm:bottom-6">
       <div class="min-w-0">
-        <p class="font-mono text-lg font-semibold tracking-[0.16em] sm:text-xl">
+        <p class="font-mono text-[17px] font-semibold tracking-[0.16em] sm:text-lg">
           •••• {{ card.lastFour }}
         </p>
         <p class="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
           {{ card.holderName }}
         </p>
       </div>
-      <p class="shrink-0 text-sm font-black tracking-wider uppercase opacity-90">
+      <p class="shrink-0 text-[13px] font-bold uppercase tracking-wider opacity-90">
         {{ networkLabel }}
       </p>
     </div>
 
-    <!-- Overlay de Cartão Congelado -->
+    <!-- Overlay: cartão congelado -->
     <div
       v-if="card.isFrozen"
-      class="absolute inset-0 grid place-items-center bg-slate-950/60 backdrop-blur-[2px] transition-all"
+      class="absolute inset-0 grid place-items-center bg-ink/65 backdrop-blur-[2px]"
     >
       <div class="grid place-items-center text-center">
         <div class="grid size-11 place-items-center rounded-full bg-white/20 shadow-lg">
-          <Lock :size="20" />
+          <Lock :size="20" aria-hidden="true" />
         </div>
-        <p class="mt-2 text-xs font-black uppercase tracking-[0.16em]">Cartão congelado</p>
+        <p class="mt-2 text-[11px] font-bold uppercase tracking-[0.16em]">Cartão congelado</p>
       </div>
     </div>
   </article>

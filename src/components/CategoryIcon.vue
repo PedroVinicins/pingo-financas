@@ -49,16 +49,27 @@ const iconByName = {
 
 const icon = computed(() => iconByName[props.category?.icon as keyof typeof iconByName]
   ?? (props.kind === 'income' ? CircleDollarSign : Tag))
-const color = computed(() => props.category?.color || (props.kind === 'income' ? '#059669' : '#7C3AED'))
+const color = computed(() => props.category?.color
+  || (props.kind === 'income' ? 'var(--pingo-positive)' : 'var(--pingo-brand)'))
+const strokeWidth = computed(() => (props.size >= 20 ? 2.3 : 2.1))
+const boxSize = computed(() => `${props.size + 18}px`)
+const boxRadius = computed(() => `${Math.round(props.size * 0.42 + 4)}px`)
 </script>
 
 <template>
   <span
-    class="grid shrink-0 place-items-center rounded-xl"
-    :style="{ width: `${size + 18}px`, height: `${size + 18}px`, color, backgroundColor: `${color}1A` }"
+    class="grid shrink-0 place-items-center"
+    :style="{
+      width: boxSize,
+      height: boxSize,
+      borderRadius: boxRadius,
+      color,
+      backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
+    }"
     :title="category?.name ?? 'Sem categoria'"
+    :aria-label="category?.name ?? 'Sem categoria'"
     aria-hidden="true"
   >
-    <component :is="icon" :size="size" :stroke-width="2.1" />
+    <component :is="icon" :size="size" :stroke-width="strokeWidth" />
   </span>
 </template>

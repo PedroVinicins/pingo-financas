@@ -2,6 +2,8 @@ import type { CurrencyCode, PingoPreferences } from '../types/finance'
 
 const PREFERENCES_KEY = 'pingo:preferences'
 
+export { normalize as normalizePingoPreferences }
+
 export const DEFAULT_PINGO_PREFERENCES: PingoPreferences = {
   displayName: '',
   themeMode: 'system',

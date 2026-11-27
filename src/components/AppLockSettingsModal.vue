@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Fingerprint, KeyRound, LockKeyhole, ShieldCheck, Trash2, X } from 'lucide-vue-next'
+import { Fingerprint, KeyRound, LockKeyhole, ShieldCheck, Trash2 } from 'lucide-vue-next'
 import AppSwitch from './AppSwitch.vue'
 import AppModal from './AppModal.vue'
 import {
@@ -41,7 +41,7 @@ function publish(next: AppLockConfig) {
 }
 async function confirmSystemBiometric() {
   try { await authenticateAppLockBiometric() }
-  catch (cause) { throw new Error(biometricErrorMessage(cause, biometricLabel.value)) }
+  catch (cause) { throw new Error(biometricErrorMessage(cause, biometricLabel.value), { cause }) }
 }
 
 async function enable() {
@@ -101,29 +101,256 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AppModal aria-labelledby="app-lock-settings-title" root-class="z-[130]" panel-class="p-5 sm:max-w-md sm:p-6" :closeable="!busy" @close="emit('close')">
-        <header class="flex min-w-0 items-start gap-3"><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand"><LockKeyhole :size="21" /></span><div class="min-w-0 flex-1"><p class="text-sm font-bold text-brand">Privacidade local</p><h2 id="app-lock-settings-title" class="break-words text-xl font-extrabold">Bloqueio do aplicativo</h2></div><button :disabled="busy" class="pingo-modal-close" aria-label="Fechar" @click="emit('close')"><X :size="18" /></button></header>
+  <AppModal
+    aria-labelledby="app-lock-settings-title"
+    variant="stacked"
+    grabber
+    footer-sticky
+    root-class="z-[130]"
+    panel-class="sm:max-w-md"
+    :closeable="!busy"
+    @close="emit('close')"
+  >
+    <!-- Header iOS -->
+    <template #header>
+      <button
+        type="button"
+        :disabled="busy"
+        class="text-[15px] font-normal text-brand disabled:opacity-40"
+        @click="emit('close')"
+      >
+        Cancelar
+      </button>
+      <h2 id="app-lock-settings-title" class="text-[17px] font-semibold text-ink">Bloqueio</h2>
+      <span class="w-14" aria-hidden="true"></span>
+    </template>
 
-        <div v-if="loading" class="grid min-h-48 place-items-center text-sm font-bold text-subtle">Conferindo a proteção…</div>
-        <form v-else-if="!config.enabled" class="mt-6 grid min-w-0 gap-4" @submit.prevent="enable">
-          <p class="text-sm leading-relaxed text-subtle">Crie um PIN numérico. Ele será exigido ao abrir o Pingo e depois de 30 segundos em segundo plano.</p>
-          <label class="grid min-w-0 gap-1.5 text-sm font-bold">Novo PIN (4 a 6 números)<input :value="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" class="h-12 w-full rounded-xl border border-line bg-canvas px-4 text-center text-xl tracking-[0.35em]" @input="pin = onlyDigits(($event.target as HTMLInputElement).value)" /></label>
-          <label class="grid min-w-0 gap-1.5 text-sm font-bold">Repetir PIN<input :value="confirmation" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" class="h-12 w-full rounded-xl border border-line bg-canvas px-4 text-center text-xl tracking-[0.35em]" @input="confirmation = onlyDigits(($event.target as HTMLInputElement).value)" /></label>
-          <div class="flex items-center gap-3 rounded-2xl bg-muted p-4"><Fingerprint :size="20" class="shrink-0 text-brand" /><div class="min-w-0 flex-1"><p class="font-bold">Usar {{ biometricLabel }}</p><p class="text-xs text-subtle">{{ biometricAvailable ? 'Será confirmada agora pelo Android. O PIN continuará disponível.' : biometricReason }}</p></div><AppSwitch v-if="biometricAvailable" v-model="biometricDraft" :label="`Usar ${biometricLabel}`" /></div>
-          <p v-if="error" class="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300" role="alert">{{ error }}</p>
-          <button :disabled="!canEnable" class="pingo-modal-primary"><ShieldCheck :size="18" />{{ busy ? 'Ativando…' : 'Ativar bloqueio' }}</button>
-          <p class="text-center text-xs text-subtle">O PIN não pode ser recuperado. Sem ele, será necessário limpar os dados locais do aplicativo.</p>
-        </form>
+    <!-- Carregando -->
+    <div v-if="loading" class="grid min-h-48 place-items-center text-[13px] text-subtle">
+      Conferindo a proteção…
+    </div>
 
-        <form v-else class="mt-6 grid min-w-0 gap-4" @submit.prevent="save">
-          <div class="rounded-2xl bg-brand-soft p-4"><p class="flex items-center gap-2 font-extrabold text-brand"><ShieldCheck :size="18" /> Proteção ativa</p><p class="mt-1 text-xs leading-relaxed text-subtle">Seu conteúdo é coberto ao sair do app e bloqueado após 30 segundos.</p></div>
-          <label class="grid min-w-0 gap-1.5 text-sm font-bold">PIN atual<input :value="currentPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" class="h-12 w-full rounded-xl border border-line bg-canvas px-4 text-center text-xl tracking-[0.35em]" @input="currentPin = onlyDigits(($event.target as HTMLInputElement).value)" /></label>
-          <div class="flex items-center gap-3 rounded-2xl bg-muted p-4"><Fingerprint :size="20" class="shrink-0 text-brand" /><div class="min-w-0 flex-1"><p class="font-bold">{{ biometricLabel }}</p><p class="text-xs text-subtle">{{ biometricAvailable ? 'Ao ativar, o Android pedirá uma confirmação biométrica real.' : biometricReason }}</p></div><AppSwitch v-model="biometricDraft" :label="`Usar ${biometricLabel}`" :disabled="!biometricAvailable && !config.biometricEnabled" /></div>
-          <button type="button" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 text-left text-sm font-bold text-brand hover:bg-brand-soft" @click="changingPin = !changingPin"><KeyRound :size="17" />{{ changingPin ? 'Manter PIN atual' : 'Alterar PIN' }}</button>
-          <template v-if="changingPin"><label class="grid min-w-0 gap-1.5 text-sm font-bold">Novo PIN<input :value="newPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" class="h-12 w-full rounded-xl border border-line bg-canvas px-4 text-center text-xl tracking-[0.35em]" @input="newPin = onlyDigits(($event.target as HTMLInputElement).value)" /></label><label class="grid min-w-0 gap-1.5 text-sm font-bold">Repetir novo PIN<input :value="newPinConfirmation" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" class="h-12 w-full rounded-xl border border-line bg-canvas px-4 text-center text-xl tracking-[0.35em]" @input="newPinConfirmation = onlyDigits(($event.target as HTMLInputElement).value)" /></label></template>
-          <p v-if="error" class="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300" role="alert">{{ error }}</p>
-          <button :disabled="!canSave" class="pingo-modal-primary">{{ busy ? 'Salvando…' : 'Salvar proteção' }}</button>
-          <button type="button" :disabled="busy || !validateAppLockPin(currentPin)" class="btn min-h-12 rounded-2xl border-rose-200 bg-surface font-extrabold text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-900 dark:hover:bg-rose-950/20" @click="disable"><Trash2 :size="17" /> Desativar bloqueio</button>
-        </form>
+    <!-- Estado: desativado → ativar -->
+    <div v-else-if="!config.enabled" class="grid gap-5 px-4 pb-6 pt-3">
+      <!-- Cabeçalho -->
+      <header class="flex items-start gap-3 px-1">
+        <span class="grid size-11 shrink-0 place-items-center rounded-[14px] bg-brand-soft text-brand">
+          <LockKeyhole :size="20" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-brand">Privacidade local</p>
+          <h3 class="mt-1 text-[17px] font-semibold text-ink">Bloqueio do aplicativo</h3>
+        </div>
+      </header>
+
+      <p class="px-1 text-[13px] leading-relaxed text-subtle">
+        Crie um PIN numérico. Ele será exigido ao abrir o Pingo e depois de 30 segundos em segundo plano.
+      </p>
+
+      <!-- PIN + confirmação -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Novo PIN</span>
+            <input
+              :value="pin"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="6"
+              autocomplete="new-password"
+              placeholder="4 a 6 dígitos"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] tracking-[0.3em] text-ink placeholder:tracking-normal placeholder:text-subtle focus:outline-none"
+              @input="pin = onlyDigits(($event.target as HTMLInputElement).value)"
+            />
+          </label>
+          <label class="flex items-center gap-3 px-4 py-3 last:border-b-0">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Repetir PIN</span>
+            <input
+              :value="confirmation"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="6"
+              autocomplete="new-password"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] tracking-[0.3em] text-ink focus:outline-none"
+              @input="confirmation = onlyDigits(($event.target as HTMLInputElement).value)"
+            />
+          </label>
+        </div>
+      </section>
+
+      <!-- Biometria -->
+      <section>
+        <div class="flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3">
+          <Fingerprint :size="20" class="shrink-0 text-brand" />
+          <div class="min-w-0 flex-1">
+            <p class="text-[15px] font-semibold text-ink">Usar {{ biometricLabel }}</p>
+            <p class="mt-0.5 text-[12px] leading-snug text-subtle">
+              {{ biometricAvailable
+                ? 'Será confirmada agora pelo Android. O PIN continuará disponível.'
+                : biometricReason }}
+            </p>
+          </div>
+          <AppSwitch
+            v-if="biometricAvailable"
+            v-model="biometricDraft"
+            :label="`Usar ${biometricLabel}`"
+          />
+        </div>
+      </section>
+
+      <!-- Erro -->
+      <p
+        v-if="error"
+        class="rounded-[12px] bg-danger-soft p-3 text-[13px] font-medium text-danger"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+
+      <p class="px-1 text-center text-[12px] text-subtle">
+        O PIN não pode ser recuperado. Sem ele, será necessário limpar os dados locais do aplicativo.
+      </p>
+    </div>
+
+    <!-- Estado: ativado → gerenciar -->
+    <div v-else class="grid gap-5 px-4 pb-6 pt-3">
+      <!-- Proteção ativa -->
+      <div class="flex items-start gap-3 rounded-[16px] bg-brand-soft p-4">
+        <ShieldCheck :size="18" class="mt-0.5 shrink-0 text-brand" />
+        <div>
+          <p class="text-[15px] font-semibold text-brand">Proteção ativa</p>
+          <p class="mt-0.5 text-[12px] leading-relaxed text-subtle">
+            Seu conteúdo é coberto ao sair do app e bloqueado após 30 segundos.
+          </p>
+        </div>
+      </div>
+
+      <!-- PIN atual -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <label class="flex items-center gap-3 px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">PIN atual</span>
+            <input
+              :value="currentPin"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="6"
+              autocomplete="current-password"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] tracking-[0.3em] text-ink focus:outline-none"
+              @input="currentPin = onlyDigits(($event.target as HTMLInputElement).value)"
+            />
+          </label>
+        </div>
+      </section>
+
+      <!-- Biometria -->
+      <section>
+        <div class="flex items-center gap-3 rounded-[20px] bg-surface px-4 py-3">
+          <Fingerprint :size="20" class="shrink-0 text-brand" />
+          <div class="min-w-0 flex-1">
+            <p class="text-[15px] font-semibold text-ink">{{ biometricLabel }}</p>
+            <p class="mt-0.5 text-[12px] leading-snug text-subtle">
+              {{ biometricAvailable
+                ? 'Ao ativar, o Android pedirá uma confirmação biométrica real.'
+                : biometricReason }}
+            </p>
+          </div>
+          <AppSwitch
+            v-model="biometricDraft"
+            :label="`Usar ${biometricLabel}`"
+            :disabled="!biometricAvailable && !config.biometricEnabled"
+          />
+        </div>
+      </section>
+
+      <!-- Alterar PIN -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/60"
+            @click="changingPin = !changingPin"
+          >
+            <KeyRound :size="18" class="shrink-0 text-brand" />
+            <span class="min-w-0 flex-1 text-[15px] text-ink">
+              {{ changingPin ? 'Manter PIN atual' : 'Alterar PIN' }}
+            </span>
+            <span class="text-subtle" aria-hidden="true">›</span>
+          </button>
+          <template v-if="changingPin">
+            <label class="flex items-center gap-3 border-t border-line px-4 py-3">
+              <span class="w-28 shrink-0 text-[15px] text-ink">Novo PIN</span>
+              <input
+                :value="newPin"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="new-password"
+                class="min-w-0 flex-1 bg-transparent text-right text-[15px] tracking-[0.3em] text-ink focus:outline-none"
+                @input="newPin = onlyDigits(($event.target as HTMLInputElement).value)"
+              />
+            </label>
+            <label class="flex items-center gap-3 border-t border-line px-4 py-3 last:border-b-0">
+              <span class="w-28 shrink-0 text-[15px] text-ink">Repetir novo PIN</span>
+              <input
+                :value="newPinConfirmation"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="new-password"
+                class="min-w-0 flex-1 bg-transparent text-right text-[15px] tracking-[0.3em] text-ink focus:outline-none"
+                @input="newPinConfirmation = onlyDigits(($event.target as HTMLInputElement).value)"
+              />
+            </label>
+          </template>
+        </div>
+      </section>
+
+      <!-- Desativar -->
+      <section>
+        <button
+          type="button"
+          :disabled="busy || !validateAppLockPin(currentPin)"
+          class="flex w-full items-center justify-center gap-2 rounded-[16px] bg-surface px-4 py-3 text-[15px] font-semibold text-danger transition hover:bg-danger-soft disabled:opacity-40"
+          @click="disable"
+        >
+          <Trash2 :size="17" /> Desativar bloqueio
+        </button>
+      </section>
+
+      <!-- Erro -->
+      <p
+        v-if="error"
+        class="rounded-[12px] bg-danger-soft p-3 text-[13px] font-medium text-danger"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+    </div>
+
+    <!-- Rodapé sticky -->
+    <template #footer>
+      <button
+        v-if="!config.enabled"
+        type="button"
+        :disabled="!canEnable"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed disabled:cursor-not-allowed disabled:opacity-40"
+        @click="enable"
+      >
+        {{ busy ? 'Ativando…' : 'Ativar bloqueio' }}
+      </button>
+      <button
+        v-else
+        type="button"
+        :disabled="!canSave"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed disabled:cursor-not-allowed disabled:opacity-40"
+        @click="save"
+      >
+        {{ busy ? 'Salvando…' : 'Salvar proteção' }}
+      </button>
+    </template>
   </AppModal>
 </template>

@@ -24,69 +24,38 @@ import type {
   VaultMovement,
   VaultMovementSource,
 } from '../types/finance'
+import {
+  ACCOUNT_SETTINGS_KEY,
+  AUTOMATIC_RESERVE_KEY,
+  CATEGORIES_KEY,
+  DASHBOARD_LAYOUT_KEY,
+  DEBIT_CARDS_KEY,
+  DIGITAL_WALLET_KEY,
+  MONTHLY_RESERVE_KEY,
+  RECURRING_RULES_KEY,
+  SQLITE_MIGRATION_KEY,
+  TRANSACTIONS_KEY,
+  VAULT_MOVEMENTS_KEY,
+  VAULTS_KEY,
+  applyLocalAutomaticReserves,
+  centsToMoney,
+  isTauriRuntime,
+  localAvailableBalanceCents,
+  localRecurringRules,
+  moneyToCents,
+  normalizeCard,
+  normalizeCategory,
+  readLocal,
+  signedMoneyToCents,
+  tauriInvoke,
+  transactionEffectCents,
+  writeLocal,
+} from './financeRepository/localStorage'
+export { isTauriRuntime } from './financeRepository/localStorage'
 import { DEFAULT_DASHBOARD_LAYOUT, normalizeDashboardLayout } from './dashboardLayout'
 import { firstRecurringDueDate, followingRecurringDueDate, localDateKey } from './recurringDates'
 import { validateBackupData, type PingoBackup } from './backup'
-
-// Mantidos para preservar dados de quem já usou as versões 0.1/0.2 no navegador.
-const TRANSACTIONS_KEY = 'cashew-clone:transactions'
-const CATEGORIES_KEY = 'cashew-clone:categories'
-const DEBIT_CARDS_KEY = 'cashew-clone:debit-cards'
-const VAULTS_KEY = 'pingo:vaults'
-const VAULT_MOVEMENTS_KEY = 'pingo:vault-movements'
-const AUTOMATIC_RESERVE_KEY = 'pingo:automatic-reserve-rules'
-const ACCOUNT_SETTINGS_KEY = 'pingo:account-settings'
-const RECURRING_RULES_KEY = 'pingo:recurring-rules'
-const DASHBOARD_LAYOUT_KEY = 'pingo:dashboard-layout'
-const DIGITAL_WALLET_KEY = 'pingo:digital-wallet-items'
-const MONTHLY_RESERVE_KEY = 'pingo:monthly-reserve-rules'
-const SQLITE_MIGRATION_KEY = 'pingo:sqlite-state-migrated-v0.7'
-
-export function isTauriRuntime() {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
-}
-
-async function tauriInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core')
-  return invoke<T>(command, args)
-}
-
-function readLocal<T>(key: string, fallback: T): T {
-  try {
-    const value = localStorage.getItem(key)
-    return value ? (JSON.parse(value) as T) : fallback
-  } catch {
-    const corrupted = localStorage.getItem(key)
-    if (corrupted) {
-      try { localStorage.setItem(`${key}:recovery:${Date.now()}`, corrupted) } catch { /* sem espaço */ }
-    }
-    return fallback
-  }
-}
-
-function writeLocal<T>(key: string, value: T) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    throw new Error('Não foi possível salvar os dados neste dispositivo. Verifique o espaço disponível.')
-  }
-}
-
-function localRecurringRules(): RecurringRule[] {
-  return readLocal<RecurringRule[]>(RECURRING_RULES_KEY, [])
-    .map((rule) => {
-      let nextDueDate = rule.nextDueDate
-      if (!nextDueDate) {
-        nextDueDate = firstRecurringDueDate(rule.dayOfMonth, new Date(rule.createdAt))
-        if (rule.lastProcessedPeriod) {
-          const processedDueDate = `${rule.lastProcessedPeriod}-${String(Math.min(rule.dayOfMonth, 28)).padStart(2, '0')}`
-          nextDueDate = followingRecurringDueDate(rule.dayOfMonth, processedDueDate)
-        }
-      }
-      return { ...rule, nextDueDate, autoProcessAfterDays: rule.autoProcessAfterDays ?? 3 }
-    })
-    .sort((a, b) => a.dayOfMonth - b.dayOfMonth || a.description.localeCompare(b.description, 'pt-BR'))
-}
+import { statementTransactionSignature } from './statementSignatures'
 
 export async function migrateLegacyAppData(): Promise<void> {
   if (!isTauriRuntime() || localStorage.getItem(SQLITE_MIGRATION_KEY)) return
@@ -113,74 +82,6 @@ export async function migrateLegacyAppData(): Promise<void> {
   localStorage.setItem(SQLITE_MIGRATION_KEY, new Date().toISOString())
 }
 
-function normalizeCard(card: DebitCard): DebitCard {
-  return {
-    ...card,
-    pattern: card.pattern ?? 'soft',
-    backgroundImage: card.backgroundImage ?? 'none',
-    emoji: card.emoji ?? null,
-  }
-}
-
-function normalizeCategory(category: Category): Category {
-  return {
-    ...category,
-    kind: category.kind ?? 'expense',
-  }
-}
-
-function transactionEffectCents(transaction: Pick<Transaction, 'kind' | 'amount'>) {
-  const amount = moneyToCents(transaction.amount)
-  return transaction.kind === 'income' ? amount : -amount
-}
-
-function localAvailableBalanceCents(transactions = readLocal<Transaction[]>(TRANSACTIONS_KEY, [])) {
-  const settings = readLocal<AccountSettings | null>(ACCOUNT_SETTINGS_KEY, null)
-  const transactionTotal = transactions.reduce(
-    (total, item) => total + transactionEffectCents(item), 0n,
-  )
-  const vaultTotal = readLocal<Vault[]>(VAULTS_KEY, [])
-    .reduce((total, vault) => total + moneyToCents(vault.balance), 0n)
-  return transactionTotal
-    + signedMoneyToCents(settings?.openingBalanceAdjustment ?? '0.00')
-    - vaultTotal
-}
-
-function applyLocalAutomaticReserves(incomeCents: bigint) {
-  const vaults = readLocal<Vault[]>(VAULTS_KEY, [])
-  const rules = readLocal<AutomaticReserveRule[]>(AUTOMATIC_RESERVE_KEY, [])
-    .filter((rule) => rule.enabled)
-  if (!vaults.length || !rules.length) return
-
-  let available = localAvailableBalanceCents()
-  if (available <= 0n) return
-
-  const now = new Date().toISOString()
-  const movements = readLocal<VaultMovement[]>(VAULT_MOVEMENTS_KEY, [])
-  let remainingIncome = incomeCents
-  for (const rule of rules) {
-    const vault = vaults.find((item) => item.id === rule.vaultId)
-    if (!vault) continue
-    const desired = rule.mode === 'percentage'
-      ? (incomeCents * moneyToCents(rule.value)) / 10_000n
-      : moneyToCents(rule.value)
-    const availableAmount = desired > available ? available : desired
-    const amount = availableAmount > remainingIncome ? remainingIncome : availableAmount
-    if (amount <= 0n) continue
-    vault.balance = centsToMoney(moneyToCents(vault.balance) + amount)
-    vault.updatedAt = now
-    movements.unshift({
-      id: crypto.randomUUID(), vaultId: vault.id, kind: 'deposit', amount: centsToMoney(amount),
-      source: 'automatic', occurredAt: now,
-    })
-    available -= amount
-    remainingIncome -= amount
-    if (available <= 0n || remainingIncome <= 0n) break
-  }
-  writeLocal(VAULTS_KEY, vaults)
-  writeLocal(VAULT_MOVEMENTS_KEY, movements.slice(0, 500))
-}
-
 export async function listTransactions(): Promise<Transaction[]> {
   if (isTauriRuntime()) return tauriInvoke<Transaction[]>('list_transactions')
   return readLocal<Transaction[]>(TRANSACTIONS_KEY, []).map((item) => ({
@@ -193,7 +94,13 @@ export async function addTransaction(input: NewTransactionInput): Promise<Transa
   if (isTauriRuntime()) return tauriInvoke<Transaction>('add_transaction', { input })
 
   const amount = moneyToCents(input.amount)
+  const classification = input.classification ?? input.kind
   if (amount <= 0n) throw new Error('O valor deve ser maior que zero')
+  if ((classification === 'income' || classification === 'refund') && input.kind !== 'income'
+    || classification === 'expense' && input.kind !== 'expense'
+    || input.relatedTransactionId && classification !== 'refund') {
+    throw new Error('A classificação não corresponde à direção da transação')
+  }
   if (input.kind === 'income' && input.debitCardId) {
     throw new Error('Um cartão de débito só pode ser associado a uma despesa')
   }
@@ -204,6 +111,12 @@ export async function addTransaction(input: NewTransactionInput): Promise<Transa
   }
 
   const transactions = await listTransactions()
+  if (input.relatedTransactionId) {
+    const original = transactions.find((item) => item.id === input.relatedTransactionId)
+    if (!original || (original.classification ?? original.kind) !== 'expense') {
+      throw new Error('A compra vinculada ao reembolso não foi encontrada')
+    }
+  }
   if (input.kind === 'expense' && amount > localAvailableBalanceCents(transactions)) {
     throw new Error('Saldo insuficiente. O Pingo não deixa sua conta ficar negativa.')
   }
@@ -227,6 +140,7 @@ export async function addTransaction(input: NewTransactionInput): Promise<Transa
 
   const transaction: Transaction = {
     ...input,
+    classification,
     occurredAt: input.occurredAt ?? null,
     debitCardId: input.kind === 'income' ? null : input.debitCardId,
     id: crypto.randomUUID(),
@@ -234,7 +148,7 @@ export async function addTransaction(input: NewTransactionInput): Promise<Transa
   }
   transactions.push(transaction)
   writeLocal(TRANSACTIONS_KEY, transactions)
-  if (transaction.kind === 'income') applyLocalAutomaticReserves(moneyToCents(transaction.amount))
+  if (transaction.classification === 'income') applyLocalAutomaticReserves(moneyToCents(transaction.amount))
   return transaction
 }
 
@@ -243,6 +157,29 @@ export async function importBankStatement(input: BankStatementImportInput): Prom
   if (input.transactions.length > 2_000) throw new Error('Importe no máximo 2.000 lançamentos por arquivo')
   if (input.closingBalance !== null && signedMoneyToCents(input.closingBalance) < 0n) {
     throw new Error('O Pingo ainda não reconcilia extratos com saldo negativo')
+  }
+  const existingTransactions = await listTransactions()
+  const existingCounts = new Map<string, number>()
+  for (const transaction of existingTransactions) {
+    const signature = statementTransactionSignature(transaction)
+    existingCounts.set(signature, (existingCounts.get(signature) ?? 0) + 1)
+  }
+  const seenCounts = new Map<string, number>()
+  const seenExternalIds = new Set<string>()
+  for (const transaction of input.transactions) {
+    const signature = statementTransactionSignature(transaction)
+    if (transaction.externalId) {
+      if (existingCounts.has(signature) || seenExternalIds.has(signature)) {
+        throw new Error('O extrato contém um identificador bancário que já foi importado')
+      }
+      seenExternalIds.add(signature)
+    } else {
+      const occurrence = (seenCounts.get(signature) ?? 0) + 1
+      if (occurrence <= (existingCounts.get(signature) ?? 0)) {
+        throw new Error('O extrato contém lançamentos que já foram importados')
+      }
+      seenCounts.set(signature, occurrence)
+    }
   }
   if (isTauriRuntime()) {
     return tauriInvoke<Transaction[]>('import_transactions', {
@@ -255,6 +192,12 @@ export async function importBankStatement(input: BankStatementImportInput): Prom
   const now = new Date().toISOString()
   const imported = input.transactions.map((item, index) => {
     const amount = moneyToCents(item.amount)
+    const classification = item.classification ?? item.kind
+    if ((classification === 'income' || classification === 'refund') && item.kind !== 'income'
+      || classification === 'expense' && item.kind !== 'expense'
+      || item.relatedTransactionId && classification !== 'refund') {
+      throw new Error('A classificação não corresponde à direção do lançamento')
+    }
     if (amount <= 0n) throw new Error('O extrato contém um valor inválido')
     if (!item.description.trim() || item.description.trim().length > 160) {
       throw new Error('O extrato contém uma descrição inválida')
@@ -263,12 +206,19 @@ export async function importBankStatement(input: BankStatementImportInput): Prom
     if (!category || category.kind !== item.kind) {
       throw new Error('Escolha categorias compatíveis com as entradas e saídas')
     }
+    if (item.relatedTransactionId) {
+      const original = existingTransactions.find((transaction) => transaction.id === item.relatedTransactionId)
+      if (!original || (original.classification ?? original.kind) !== 'expense') {
+        throw new Error('A compra vinculada ao reembolso não foi encontrada')
+      }
+    }
     if (item.kind === 'expense' && item.debitCardId
       && !cards.some((candidate) => candidate.id === item.debitCardId)) {
       throw new Error('O extrato referencia um cartão que não existe mais')
     }
     return {
       ...item,
+      classification,
       occurredAt: item.occurredAt ?? null,
       debitCardId: item.kind === 'expense' ? item.debitCardId : null,
       id: crypto.randomUUID(),
@@ -278,7 +228,7 @@ export async function importBankStatement(input: BankStatementImportInput): Prom
   })
   const previousTransactions = localStorage.getItem(TRANSACTIONS_KEY)
   const previousSettings = localStorage.getItem(ACCOUNT_SETTINGS_KEY)
-  const transactions = [...await listTransactions(), ...imported]
+  const transactions = [...existingTransactions, ...imported]
   try {
     writeLocal(TRANSACTIONS_KEY, transactions)
     const projectedBalance = localAvailableBalanceCents(transactions)
@@ -355,6 +305,15 @@ export async function updateTransaction(input: UpdateTransactionInput): Promise<
     categoryId: input.categoryId,
     debitCardId: input.kind === 'income' ? null : input.debitCardId,
   }
+  updated.classification = input.classification
+    ?? (transactions[index].kind === input.kind
+      ? transactions[index].classification ?? input.kind
+      : input.kind)
+  updated.relatedTransactionId = updated.classification === 'refund'
+    ? input.relatedTransactionId ?? transactions[index].relatedTransactionId ?? null
+    : null
+  updated.sourceBank = transactions[index].sourceBank
+  updated.externalId = transactions[index].externalId
   transactions[index] = updated
   writeLocal(TRANSACTIONS_KEY, transactions)
   return updated
@@ -371,7 +330,8 @@ export async function deleteTransaction(id: string): Promise<void> {
   if (localAvailableBalanceCents(transactions) - transactionEffectCents(transaction) < 0n) {
     throw new Error('Excluir essa entrada deixaria a conta negativa.')
   }
-  writeLocal(TRANSACTIONS_KEY, transactions.filter((item) => item.id !== id))
+  writeLocal(TRANSACTIONS_KEY, transactions.filter((item) => item.id !== id)
+    .map((item) => item.relatedTransactionId === id ? { ...item, relatedTransactionId: null } : item))
 }
 
 export async function listCategories(fallback: Category[]): Promise<Category[]> {
@@ -907,24 +867,4 @@ export async function deleteRecurringRule(id: string): Promise<void> {
   const rules = localRecurringRules()
   if (!rules.some((item) => item.id === id)) throw new Error('Renda ou despesa fixa não encontrada')
   writeLocal(RECURRING_RULES_KEY, rules.filter((item) => item.id !== id))
-}
-
-function moneyToCents(value: string): bigint {
-  const normalized = value.trim().replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) throw new Error('Valor monetário inválido')
-  const [whole, fraction = ''] = normalized.split('.')
-  return BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2))
-}
-
-function signedMoneyToCents(value: string): bigint {
-  const normalized = value.trim().replace(',', '.')
-  const negative = normalized.startsWith('-')
-  const cents = moneyToCents(negative ? normalized.slice(1) : normalized)
-  return negative ? -cents : cents
-}
-
-function centsToMoney(value: bigint): string {
-  const negative = value < 0n
-  const absolute = negative ? -value : value
-  return `${negative ? '-' : ''}${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}`
 }

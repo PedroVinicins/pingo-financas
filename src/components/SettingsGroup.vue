@@ -4,7 +4,9 @@ defineProps<{ title: string }>()
 
 <template>
   <section>
-    <h2 class="mb-2 px-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-subtle">{{ title }}</h2>
-    <div class="overflow-hidden rounded-pingo border border-line bg-surface shadow-card"><slot /></div>
+    <h2 class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-subtle">{{ title }}</h2>
+    <div class="overflow-hidden rounded-[16px] border border-line/60 bg-surface shadow-card">
+      <slot />
+    </div>
   </section>
 </template>

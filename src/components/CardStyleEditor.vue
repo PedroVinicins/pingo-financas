@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { Image, Palette, X } from 'lucide-vue-next'
+import { Image, Palette } from 'lucide-vue-next'
 import DebitCardVisual from './DebitCardVisual.vue'
 import AppModal from './AppModal.vue'
 import type { CardBackground, CardPattern, DebitCard, UpdateDebitCardStyleInput } from '../types/finance'
@@ -29,29 +29,155 @@ function submit() { emit('save', { id: props.card.id, colorFrom: form.colorFrom,
 </script>
 
 <template>
-  <AppModal as="form" aria-labelledby="card-style-title" root-class="z-[75]" panel-class="p-5 sm:max-w-xl" @close="emit('close')" @submit="submit">
-      <div class="flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-sm font-bold text-violet-600">Personalização</p><h2 id="card-style-title" class="break-words text-2xl font-black">Deixe o cartão com a sua cara</h2></div><button type="button" class="pingo-modal-close" aria-label="Fechar" @click="emit('close')"><X :size="19" /></button></div>
-      <div class="mx-auto mt-5 max-w-[360px]"><DebitCardVisual :card="preview" /></div>
+  <AppModal
+    as="form"
+    aria-labelledby="card-style-title"
+    variant="stacked"
+    grabber
+    footer-sticky
+    root-class="z-[75]"
+    panel-class="sm:max-w-xl"
+    @close="emit('close')"
+    @submit="submit"
+  >
+    <!-- Header iOS -->
+    <template #header>
+      <button
+        type="button"
+        class="text-[15px] font-normal text-brand"
+        @click="emit('close')"
+      >
+        Cancelar
+      </button>
+      <h2 id="card-style-title" class="text-[17px] font-semibold text-ink">Personalizar</h2>
+      <button
+        type="submit"
+        class="text-[15px] font-semibold text-brand"
+      >
+        Salvar
+      </button>
+    </template>
 
-      <p class="mt-6 text-sm font-black">Cores</p>
-      <div class="mt-2 grid grid-cols-3 gap-2">
-        <button v-for="palette in palettes" :key="palette[0]" type="button" class="rounded-2xl border border-slate-200 p-2 text-xs font-bold dark:border-slate-700" @click="usePalette(palette[1], palette[2])"><span class="mb-1 block h-8 rounded-xl" :style="{ background: `linear-gradient(135deg, ${palette[1]}, ${palette[2]})` }"></span>{{ palette[0] }}</button>
-      </div>
+    <!-- Corpo -->
+    <div class="grid gap-5 px-4 pb-6 pt-3">
+      <!-- Eyebrow -->
+      <header class="flex items-center gap-2 px-1">
+        <span class="grid size-9 place-items-center rounded-[12px] bg-brand-soft text-brand">
+          <Palette :size="18" />
+        </span>
+        <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-brand">Personalização</p>
+      </header>
 
-      <p class="mt-5 text-sm font-black">Textura</p>
-      <div class="mt-2 flex flex-wrap gap-2"><button v-for="pattern in patterns" :key="pattern.id" type="button" class="rounded-xl border px-3 py-2 text-xs font-bold" :class="form.pattern === pattern.id ? 'border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950' : 'border-slate-200 dark:border-slate-700'" @click="form.pattern = pattern.id">{{ pattern.label }}</button></div>
+      <!-- Prévia -->
+      <section class="mx-auto w-full max-w-[360px]">
+        <DebitCardVisual :card="preview" />
+      </section>
 
-      <p class="mt-5 flex items-center gap-2 text-sm font-black"><Image :size="16" /> Foto de fundo</p>
-      <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
-        <button v-for="background in backgrounds" :key="background.id" type="button" class="overflow-hidden rounded-xl border text-[11px] font-bold" :class="form.backgroundImage === background.id ? 'border-violet-500 ring-2 ring-violet-200' : 'border-slate-200 dark:border-slate-700'" @click="form.backgroundImage = background.id">
-          <span class="block h-12 bg-slate-100 bg-cover bg-center dark:bg-slate-800" :style="background.id === 'none' ? {} : { backgroundImage: `url(/card-backgrounds/${background.id}.svg)` }"></span>
-          <span class="block px-1 py-2">{{ background.label }}</span>
-        </button>
-      </div>
+      <!-- Cores -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Cores</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            v-for="palette in palettes"
+            :key="palette[0]"
+            type="button"
+            class="overflow-hidden rounded-[16px] border bg-surface p-2 text-left transition"
+            :class="
+              form.colorFrom === palette[1] && form.colorTo === palette[2]
+                ? 'border-brand ring-2 ring-brand/20'
+                : 'border-line hover:border-subtle'
+            "
+            @click="usePalette(palette[1], palette[2])"
+          >
+            <span
+              class="mb-2 block h-10 rounded-[10px]"
+              :style="{ background: `linear-gradient(135deg, ${palette[1]}, ${palette[2]})` }"
+            />
+            <span class="px-1 text-[12px] font-semibold text-ink">{{ palette[0] }}</span>
+          </button>
+        </div>
+      </section>
 
-      <p class="mt-5 text-sm font-black">Sticker</p>
-      <div class="mt-2 grid grid-cols-5 gap-2"><button v-for="emoji in emojis" :key="emoji || 'none'" type="button" class="grid h-12 place-items-center rounded-2xl border text-xl" :class="form.emoji === emoji ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40' : 'border-slate-200 dark:border-slate-700'" @click="form.emoji = emoji">{{ emoji || '—' }}</button></div>
+      <!-- Padrão -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Padrão</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="pattern in patterns"
+            :key="pattern.id"
+            type="button"
+            class="min-h-10 rounded-[10px] border px-3 text-[13px] font-semibold transition"
+            :class="
+              form.pattern === pattern.id
+                ? 'border-brand bg-brand text-white'
+                : 'border-line bg-surface text-ink hover:border-subtle'
+            "
+            @click="form.pattern = pattern.id"
+          >
+            {{ pattern.label }}
+          </button>
+        </div>
+      </section>
 
-      <div class="pingo-modal-footer mt-6"><button class="btn min-h-14 w-full rounded-full border-0 bg-brand font-black text-white"><Palette :size="18" /> Salvar aparência</button></div>
+      <!-- Fundo -->
+      <section>
+        <p class="mb-2 flex items-center gap-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">
+          <Image :size="14" /> Fundo
+        </p>
+        <div class="grid grid-cols-5 gap-2">
+          <button
+            v-for="background in backgrounds"
+            :key="background.id"
+            type="button"
+            class="overflow-hidden rounded-[14px] border text-[10px] font-semibold transition"
+            :class="
+              form.backgroundImage === background.id
+                ? 'border-brand ring-2 ring-brand/20'
+                : 'border-line'
+            "
+            @click="form.backgroundImage = background.id"
+          >
+            <span
+              class="block h-10 bg-muted bg-cover bg-center"
+              :style="background.id === 'none' ? {} : { backgroundImage: `url(/card-backgrounds/${background.id}.svg)` }"
+            />
+            <span class="block px-1 py-1.5 text-center text-ink">{{ background.label }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Emoji -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Emoji</p>
+        <div class="grid grid-cols-5 gap-2">
+          <button
+            v-for="emoji in emojis"
+            :key="emoji || 'none'"
+            type="button"
+            class="grid h-12 place-items-center rounded-[14px] border text-xl transition"
+            :class="
+              form.emoji === emoji
+                ? 'border-brand bg-brand-soft'
+                : 'border-line bg-surface hover:border-subtle'
+            "
+            :aria-label="emoji ? `Emoji ${emoji}` : 'Sem emoji'"
+            :aria-pressed="form.emoji === emoji"
+            @click="form.emoji = emoji"
+          >
+            {{ emoji || '—' }}
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Rodapé sticky -->
+    <template #footer>
+      <button
+        type="submit"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed"
+      >
+        Salvar aparência
+      </button>
+    </template>
   </AppModal>
 </template>

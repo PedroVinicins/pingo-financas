@@ -1,4 +1,5 @@
-const CACHE_NAME = 'pingo-shell-v0.15.1'
+// vite.config.ts troca o marcador pela versão de package.json em cada build.
+const CACHE_NAME = 'pingo-shell-v__PINGO_APP_VERSION__'
 const SHELL = [
   '/',
   '/index.html',
