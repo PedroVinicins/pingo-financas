@@ -1211,7 +1211,10 @@ fn validate_backup(data: &BackupData) -> Result<(), DbError> {
         || data.categories.len() > 1_000
         || data.debit_cards.len() > 500
         || data.vaults.len() > 1_000
-        || data.digital_wallet_items.len() > 1_000
+        || data.vault_movements.len() > 200_000
+        || data.automatic_reserve_rules.len() > 5_000
+        || data.monthly_reserve_rules.len() > 5_000
+        || data.digital_wallet_items.len() > 5_000
         || data.recurring_rules.len() > 5_000
     {
         return Err(DbError::InvalidOperation(
@@ -1274,7 +1277,9 @@ fn validate_backup(data: &BackupData) -> Result<(), DbError> {
             || item
                 .occurred_at
                 .is_some_and(|value| value.date() != item.date)
-            || item.category_id.and_then(|id| categories.get(&id).copied()) != Some(item.kind)
+            || item
+                .category_id
+                .is_some_and(|id| categories.get(&id).copied() != Some(item.kind))
             || item.debit_card_id.is_some_and(|id| !cards.contains(&id))
             || (item.kind == TransactionType::Income && item.debit_card_id.is_some())
         {

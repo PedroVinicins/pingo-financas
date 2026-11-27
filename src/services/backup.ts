@@ -2,6 +2,12 @@ import type {
   AccountSettings, AutomaticReserveRule, Category, DashboardLayout, DebitCard,
   DigitalWalletItem, MonthlyReserveRule, PingoPreferences, RecurringRule, Transaction, Vault, VaultMovement,
 } from '../types/finance'
+import { localDateKey } from './recurringDates'
+import { normalizeDashboardLayout } from './dashboardLayout'
+import { normalizePingoPreferences } from './pingoPreferences'
+import { isRecord, validateBackupData } from './backupValidation'
+
+export { validateBackupData } from './backupValidation'
 
 export interface PingoBackup {
   format: 'pingo-backup'
@@ -24,10 +30,12 @@ export interface PingoBackup {
   }
 }
 
-const REQUIRED_ARRAYS = [
-  'transactions', 'categories', 'debitCards', 'vaults', 'vaultMovements',
-  'automaticReserveRules', 'monthlyReserveRules', 'digitalWalletItems', 'recurringRules',
-] as const
+// Definida no build (vite.config: define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version) }).
+const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? 'unknown'
+
+const HAS_UTC_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i
+
+// ── Entrega de arquivos ──────────────────────────────────────────────────
 
 function isTauriApp() {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -51,85 +59,38 @@ async function saveExportFile(file: File, filename: string, filterName: string, 
   const link = document.createElement('a')
   link.href = url
   link.download = filename
+  link.style.display = 'none'
+  document.body.appendChild(link) // alguns navegadores só baixam se o link estiver no DOM
   link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000) // 1s podia cancelar downloads grandes
 }
 
-function amountToCents(value: unknown) {
-  if (typeof value !== 'string' || !/^-?\d+(\.\d{1,2})?$/.test(value)) throw new Error('O backup contém um valor monetário inválido.')
-  const negative = value.startsWith('-')
-  const [whole, fraction = ''] = (negative ? value.slice(1) : value).split('.')
-  const cents = BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2))
-  return negative ? -cents : cents
+async function deliverFile(
+  file: File, filename: string, filterName: string, extensions: string[],
+  share: { title: string; text?: string },
+) {
+  if (!isTauriApp() && navigator.share && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ title: share.title, ...(share.text ? { text: share.text } : {}), files: [file] })
+      return
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw new Error('Compartilhamento cancelado. Nenhum arquivo foi criado.', { cause: error })
+      }
+      // Outras falhas do compartilhamento (permissão, tamanho) caem para o download normal.
+      console.warn('Falha ao compartilhar; caindo para download.', error)
+    }
+  }
+  await saveExportFile(file, filename, filterName, extensions)
 }
 
-export function validateBackupData(data: unknown): asserts data is PingoBackup['data'] {
-  if (!data || typeof data !== 'object') throw new Error('O arquivo não contém dados do Pingo.')
-  const candidate = data as Record<string, unknown>
-  for (const key of REQUIRED_ARRAYS) {
-    if (!Array.isArray(candidate[key])) throw new Error(`O backup não contém ${key}.`)
-  }
-  if (!candidate.accountSettings || typeof candidate.accountSettings !== 'object'
-    || !candidate.preferences || typeof candidate.preferences !== 'object'
-    || !candidate.dashboardLayout || typeof candidate.dashboardLayout !== 'object') {
-    throw new Error('O backup não contém configurações completas.')
-  }
-  if ((candidate.transactions as unknown[]).length > 50_000
-    || (candidate.categories as unknown[]).length > 1_000
-    || (candidate.debitCards as unknown[]).length > 500
-    || (candidate.vaults as unknown[]).length > 1_000) {
-    throw new Error('O backup ultrapassa os limites seguros do Pingo.')
-  }
-  const categories = new Map((candidate.categories as Category[]).map((item) => [item.id, item.kind]))
-  const cards = new Set((candidate.debitCards as DebitCard[]).map((item) => item.id))
-  const vaults = new Set((candidate.vaults as Vault[]).map((item) => item.id))
-  if (categories.size !== (candidate.categories as Category[]).length
-    || cards.size !== (candidate.debitCards as DebitCard[]).length
-    || vaults.size !== (candidate.vaults as Vault[]).length) throw new Error('O backup contém identificadores duplicados.')
-  let available = amountToCents((candidate.accountSettings as AccountSettings).openingBalanceAdjustment)
-  const transactionIds = new Set<string>()
-  const transactionMap = new Map((candidate.transactions as Transaction[]).map((item) => [item.id, item]))
-  const externalIds = new Set<string>()
-  for (const transaction of candidate.transactions as Transaction[]) {
-    const amount = amountToCents(transaction.amount)
-    const classification = transaction.classification ?? transaction.kind
-    const invalidClassification = (classification === 'income' || classification === 'refund')
-      ? transaction.kind !== 'income'
-      : classification === 'expense' ? transaction.kind !== 'expense'
-        : classification !== 'transfer'
-    const externalKey = transaction.sourceBank && transaction.externalId
-      ? `${transaction.sourceBank}|${transaction.externalId.toLocaleLowerCase('en-US')}`
-      : null
-    if (!transactionIds.add(transaction.id) || amount <= 0n || categories.get(transaction.categoryId ?? '') !== transaction.kind
-      || (transaction.debitCardId !== null && !cards.has(transaction.debitCardId))
-      || (transaction.kind === 'income' && transaction.debitCardId !== null)
-      || invalidClassification
-      || (transaction.relatedTransactionId && classification !== 'refund')
-      || (transaction.sourceBank !== undefined && transaction.sourceBank !== null
-        && !['inter', 'nubank'].includes(transaction.sourceBank))
-      || (externalKey !== null && externalIds.has(externalKey))) {
-      throw new Error('O backup contém uma transação ou categoria inválida.')
-    }
-    if (externalKey) externalIds.add(externalKey)
-    available += transaction.kind === 'income' ? amount : -amount
-  }
-  for (const transaction of candidate.transactions as Transaction[]) {
-    if (!transaction.relatedTransactionId) continue
-    const original = transactionMap.get(transaction.relatedTransactionId)
-    if (!original || (original.classification ?? original.kind) !== 'expense') {
-      throw new Error('O backup contém um vínculo de reembolso inválido.')
-    }
-  }
-  for (const vault of candidate.vaults as Vault[]) {
-    const balance = amountToCents(vault.balance)
-    if (balance < 0n) throw new Error('O backup contém um Porquinho inválido.')
-    available -= balance
-  }
-  if (available < 0n) throw new Error('Este backup deixaria o saldo disponível negativo.')
-  if ((candidate.vaultMovements as VaultMovement[]).some((item) => !vaults.has(item.vaultId))
-    || (candidate.automaticReserveRules as AutomaticReserveRule[]).some((item) => !vaults.has(item.vaultId))
-    || (candidate.monthlyReserveRules as MonthlyReserveRule[]).some((item) => !vaults.has(item.vaultId))) {
-    throw new Error('O backup contém vínculos de Porquinho inválidos.')
+/** Passa as configurações pelos normalizadores do app, já que a validação não checa seus valores. */
+export function normalizeBackupData(data: PingoBackup['data']): PingoBackup['data'] {
+  return {
+    ...data,
+    dashboardLayout: normalizeDashboardLayout(data.dashboardLayout),
+    preferences: normalizePingoPreferences(data.preferences),
   }
 }
 
@@ -138,55 +99,67 @@ export async function parseBackupFile(file: File): Promise<PingoBackup> {
   let parsed: unknown
   try { parsed = JSON.parse(await file.text()) }
   catch { throw new Error('Não foi possível ler este arquivo JSON.') }
-  if (!parsed || typeof parsed !== 'object' || (parsed as Partial<PingoBackup>).format !== 'pingo-backup'
-    || (parsed as Partial<PingoBackup>).version !== 1) {
+  if (!isRecord(parsed) || parsed.format !== 'pingo-backup' || parsed.version !== 1) {
     throw new Error('Selecione um backup válido do Pingo.')
   }
-  validateBackupData((parsed as PingoBackup).data)
-  return parsed as PingoBackup
+  validateBackupData(parsed.data)
+  return { ...(parsed as unknown as PingoBackup), data: normalizeBackupData(parsed.data) }
 }
+
+// ── Exportação ───────────────────────────────────────────────────────────
 
 export async function exportBackup(data: PingoBackup['data']) {
   const backup: PingoBackup = {
     format: 'pingo-backup',
     version: 1,
-    appVersion: '0.15.1',
+    appVersion: APP_VERSION,
     exportedAt: new Date().toISOString(),
-    data,
+    // Normaliza na saída também, para que export e import usem o mesmo formato canônico.
+    data: normalizeBackupData(data),
   }
-  const date = new Date()
-  const filename = `pingo-backup-${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}.json`
+  const filename = `pingo-backup-${localDateKey(new Date())}.json`
   const file = new File([JSON.stringify(backup, null, 2)], filename, { type: 'application/json' })
-
-  if (!isTauriApp() && navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: 'Backup do Pingo', text: 'Cópia local dos meus dados no Pingo.', files: [file] })
-    return
-  }
-
-  await saveExportFile(file, filename, 'Backup do Pingo', ['json'])
+  await deliverFile(file, filename, 'Backup do Pingo', ['json'], {
+    title: 'Backup do Pingo',
+    text: 'Cópia local dos meus dados no Pingo.',
+  })
 }
 
 function csvCell(value: string) { return `"${value.replaceAll('"', '""')}"` }
 
-export async function exportTransactionsCsv(transactions: Transaction[], categories: Category[], cards: DebitCard[]) {
-  const rows = transactions.map((transaction) => [
-    transaction.date,
-    transaction.occurredAt?.slice(11, 16) ?? '',
-    transaction.classification === 'refund' ? 'Reembolso'
-      : transaction.classification === 'transfer' ? 'Transferência'
-        : transaction.kind === 'income' ? 'Entrada' : 'Saída',
-    transaction.description,
-    categories.find((item) => item.id === transaction.categoryId)?.name ?? 'Sem categoria',
-    cards.find((item) => item.id === transaction.debitCardId)?.name ?? '',
-    transaction.amount.replace('.', ','),
-  ].map(csvCell).join(';'))
-  const csv = `\uFEFF${['Data', 'Hora', 'Tipo', 'Descrição', 'Categoria', 'Carteira', 'Valor'].map(csvCell).join(';')}\r\n${rows.join('\r\n')}`
-  const date = new Date().toISOString().slice(0, 10)
-  const filename = `pingo-transacoes-${date}.csv`
-  const file = new File([csv], filename, { type: 'text/csv;charset=utf-8' })
-  if (!isTauriApp() && navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: 'Transações do Pingo', files: [file] })
-    return
+/** Texto livre: neutraliza células que o Excel/Sheets interpretariam como fórmula. */
+function csvText(value: string) {
+  return csvCell(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value)
+}
+
+function csvTime(occurredAt: string | null | undefined) {
+  if (!occurredAt) return ''
+  if (HAS_UTC_OFFSET.test(occurredAt)) {
+    const date = new Date(occurredAt)
+    if (Number.isNaN(date.getTime())) return ''
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
   }
-  await saveExportFile(file, filename, 'CSV de transações', ['csv'])
+  return occurredAt.slice(11, 16)
+}
+
+export async function exportTransactionsCsv(transactions: Transaction[], categories: Category[], cards: DebitCard[]) {
+  const categoryNames = new Map(categories.map((item) => [item.id, item.name]))
+  const cardNames = new Map(cards.map((item) => [item.id, item.name]))
+  const rows = transactions.map((transaction) => [
+    csvCell(transaction.date),
+    csvCell(csvTime(transaction.occurredAt)),
+    csvCell(transaction.classification === 'refund' ? 'Reembolso'
+      : transaction.classification === 'transfer' ? 'Transferência'
+        : transaction.kind === 'income' ? 'Entrada' : 'Saída'),
+    csvText(transaction.description),
+    csvText(categoryNames.get(transaction.categoryId ?? '') ?? 'Sem categoria'),
+    csvText(cardNames.get(transaction.debitCardId ?? '') ?? ''),
+    // `amount` é sempre positivo no storage (validador rejeita <= 0n); por isso csvCell, não csvText.
+    csvCell(transaction.amount.replace('.', ',')),
+  ].join(';'))
+  const header = ['Data', 'Hora', 'Tipo', 'Descrição', 'Categoria', 'Carteira', 'Valor'].map(csvCell).join(';')
+  const csv = `\uFEFF${[header, ...rows].join('\r\n')}`
+  const filename = `pingo-transacoes-${localDateKey(new Date())}.csv`
+  const file = new File([csv], filename, { type: 'text/csv;charset=utf-8' })
+  await deliverFile(file, filename, 'CSV de transações', ['csv'], { title: 'Transações do Pingo' })
 }

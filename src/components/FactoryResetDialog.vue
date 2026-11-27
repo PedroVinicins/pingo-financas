@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { AlertTriangle, X } from 'lucide-vue-next'
+import { AlertTriangle } from 'lucide-vue-next'
 import AppModal from './AppModal.vue'
 
 defineProps<{ busy?: boolean }>()
@@ -10,9 +10,64 @@ const allowed = computed(() => confirmation.value.trim().toLocaleUpperCase('pt-B
 </script>
 
 <template>
-  <AppModal role="alertdialog" aria-labelledby="factory-reset-title" root-class="z-[120]" panel-class="p-5 sm:max-w-md sm:p-6" :closeable="!busy" @close="emit('cancel')">
-        <div class="flex items-start gap-3"><div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-950"><AlertTriangle :size="22" /></div><div class="min-w-0 flex-1"><h2 id="factory-reset-title" class="text-xl font-black">Apagar todo o Pingo?</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">Esta ação apaga permanentemente transações, saldos, categorias criadas, cartões, documentos, porquinhos, automações, alertas e personalizações deste dispositivo.</p></div><button :disabled="busy" class="pingo-modal-close" aria-label="Cancelar" @click="emit('cancel')"><X :size="18" /></button></div>
-        <p class="mt-5 text-sm font-bold">Digite <strong class="text-rose-600">APAGAR</strong> para confirmar:</p><input v-model="confirmation" :disabled="busy" autocomplete="off" class="mt-2 h-12 w-full rounded-xl border border-rose-300 bg-transparent px-3 font-black uppercase outline-none focus:ring-2 focus:ring-rose-300 dark:border-rose-900" placeholder="APAGAR" />
-        <div class="pingo-modal-footer mt-5 grid grid-cols-2 gap-2"><button :disabled="busy" class="pingo-modal-secondary" @click="emit('cancel')">Cancelar</button><button :disabled="busy || !allowed" class="btn min-h-12 rounded-2xl border-0 text-sm font-black text-white" :class="allowed && !busy ? 'cursor-pointer bg-rose-500 shadow-lg shadow-rose-500/20 hover:bg-rose-400 active:bg-rose-600' : 'cursor-not-allowed bg-rose-900/60 text-white/60'" @click="emit('confirm')">{{ busy ? 'Apagando…' : 'Apagar tudo' }}</button></div>
+  <AppModal
+    role="alertdialog"
+    aria-labelledby="factory-reset-title"
+    root-class="z-[120]"
+    panel-class="sm:max-w-md"
+    :closeable="!busy"
+    @close="emit('cancel')"
+  >
+    <div class="grid gap-5 px-5 pb-6 pt-6 sm:px-6">
+      <!-- Cabeçalho: ícone + título + mensagem -->
+      <div class="flex flex-col items-center text-center">
+        <span class="grid size-14 place-items-center rounded-full bg-danger-soft text-danger">
+          <AlertTriangle :size="26" />
+        </span>
+        <h2 id="factory-reset-title" class="mt-4 text-[19px] font-semibold text-ink">Apagar todo o Pingo?</h2>
+        <p class="mt-2 max-w-sm text-[13px] leading-relaxed text-subtle">
+          Esta ação apaga permanentemente transações, saldos, categorias criadas, cartões, documentos, porquinhos, automações, alertas e personalizações deste dispositivo.
+        </p>
+      </div>
+
+      <!-- Confirmação -->
+      <label class="grid gap-2">
+        <span class="text-[13px] font-semibold text-ink">
+          Digite <strong class="text-danger">APAGAR</strong> para confirmar
+        </span>
+        <input
+          v-model="confirmation"
+          :disabled="busy"
+          autocomplete="off"
+          class="h-12 w-full rounded-[12px] border border-line bg-canvas px-3 text-center text-[15px] font-semibold uppercase tracking-[0.2em] text-ink placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-subtle focus:border-danger focus:outline-none focus:ring-2 focus:ring-danger/20 disabled:opacity-50"
+          placeholder="APAGAR"
+        />
+      </label>
+
+      <!-- Ações -->
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          :disabled="busy"
+          class="min-h-12 rounded-[14px] bg-muted px-4 text-[15px] font-semibold text-ink transition hover:bg-muted/80 disabled:opacity-50"
+          @click="emit('cancel')"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          :disabled="busy || !allowed"
+          class="min-h-12 rounded-[14px] px-4 text-[15px] font-semibold text-white transition"
+          :class="
+            allowed && !busy
+              ? 'bg-danger hover:bg-danger/90 active:bg-danger/80'
+              : 'cursor-not-allowed bg-danger/40 text-white/70'
+          "
+          @click="emit('confirm')"
+        >
+          {{ busy ? 'Apagando…' : 'Apagar tudo' }}
+        </button>
+      </div>
+    </div>
   </AppModal>
 </template>

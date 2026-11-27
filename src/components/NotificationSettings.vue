@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Bell, BellOff, Check, X } from 'lucide-vue-next'
+import { Bell, BellOff, Check } from 'lucide-vue-next'
 import AppModal from './AppModal.vue'
 import {
   disableMoneyReminders,
@@ -54,38 +54,122 @@ async function test() {
 </script>
 
 <template>
-  <AppModal aria-labelledby="notification-settings-title" root-class="z-[80]" panel-class="p-5 sm:max-w-md sm:p-6" @close="emit('close')">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3">
-          <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Bell :size="21" /></div>
-          <div><p class="text-sm font-bold text-emerald-600">Alertas do Pingo</p><h2 id="notification-settings-title" class="break-words text-xl font-black">Não esqueça de atualizar</h2></div>
+  <AppModal
+    aria-labelledby="notification-settings-title"
+    variant="stacked"
+    grabber
+    footer-sticky
+    root-class="z-[80]"
+    panel-class="sm:max-w-md"
+    @close="emit('close')"
+  >
+    <!-- Header iOS -->
+    <template #header>
+      <button
+        type="button"
+        class="text-[15px] font-normal text-brand"
+        @click="emit('close')"
+      >
+        Cancelar
+      </button>
+      <h2 id="notification-settings-title" class="text-[17px] font-semibold text-ink">Alertas</h2>
+      <span class="w-14" aria-hidden="true"></span>
+    </template>
+
+    <!-- Corpo -->
+    <div class="grid gap-5 px-4 pb-6 pt-3">
+      <!-- Cabeçalho informativo -->
+      <header class="flex items-center gap-3 px-1">
+        <span class="grid size-10 shrink-0 place-items-center rounded-[12px] bg-positive-soft text-positive">
+          <Bell :size="19" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-positive">Alertas do Pingo</p>
+          <p class="mt-1 text-[13px] font-semibold text-ink">Não esqueça de atualizar</p>
         </div>
-        <button type="button" class="pingo-modal-close" aria-label="Fechar" @click="emit('close')"><X :size="19" /></button>
-      </div>
+      </header>
 
-      <p class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Receba lembretes como “Você mexeu no seu dinheiro?” e abra o Pingo para registrar entradas e despesas.</p>
+      <p class="px-1 text-[13px] leading-relaxed text-subtle">
+        Receba lembretes como “Você mexeu no seu dinheiro?” e abra o Pingo para registrar entradas e despesas.
+      </p>
 
-      <div class="mt-5 grid gap-2">
-        <p class="text-xs font-black uppercase tracking-[0.12em] text-slate-400">Frequência</p>
-        <div class="grid grid-cols-3 gap-2">
-          <button v-for="option in frequencyOptions" :key="option.days" type="button" class="rounded-xl border px-2 py-2.5 text-sm font-bold" :class="frequencyDays === option.days ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40' : 'border-slate-200 dark:border-slate-700'" @click="frequencyDays = option.days">{{ option.label }}</button>
+      <!-- Frequência -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Frequência</p>
+        <div class="grid grid-cols-3 gap-1 rounded-[14px] bg-muted p-1">
+          <button
+            v-for="option in frequencyOptions"
+            :key="option.days"
+            type="button"
+            class="min-h-11 rounded-[10px] px-2 text-[13px] font-semibold transition"
+            :class="
+              frequencyDays === option.days
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-subtle'
+            "
+            @click="frequencyDays = option.days"
+          >
+            {{ option.label }}
+          </button>
         </div>
+      </section>
+
+      <!-- Status -->
+      <div class="flex items-center gap-2 rounded-[16px] bg-surface p-4 text-[13px]">
+        <span
+          class="grid size-8 shrink-0 place-items-center rounded-full"
+          :class="settings.enabled ? 'bg-positive-soft text-positive' : 'bg-muted text-subtle'"
+        >
+          <Check v-if="settings.enabled" :size="16" />
+          <BellOff v-else :size="16" />
+        </span>
+        <span class="text-ink">
+          {{ settings.enabled ? 'Lembretes estão ativos neste dispositivo.' : 'Lembretes estão desativados.' }}
+        </span>
       </div>
 
-      <div class="mt-5 flex items-center gap-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-950">
-        <Check v-if="settings.enabled" :size="17" class="text-emerald-600" />
-        <BellOff v-else :size="17" />
-        {{ settings.enabled ? 'Lembretes estão ativos neste dispositivo.' : 'Lembretes estão desativados.' }}
+      <!-- Feedback -->
+      <p v-if="error" class="rounded-[12px] bg-danger-soft p-3 text-[13px] font-medium text-danger" role="alert">
+        {{ error }}
+      </p>
+      <p v-if="success" class="rounded-[12px] bg-positive-soft p-3 text-[13px] font-medium text-positive" role="status">
+        {{ success }}
+      </p>
+
+      <!-- Ações secundárias -->
+      <div class="grid gap-2">
+        <button
+          type="button"
+          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-surface px-4 text-[14px] font-semibold text-brand transition hover:bg-muted/60"
+          @click="test"
+        >
+          <Bell :size="16" /> Enviar notificação de teste
+        </button>
+        <button
+          type="button"
+          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-surface px-4 text-[14px] font-semibold text-danger transition hover:bg-danger-soft disabled:opacity-40"
+          :disabled="!settings.enabled || saving"
+          @click="disable"
+        >
+          <BellOff :size="16" /> Desativar lembretes
+        </button>
       </div>
 
-      <p v-if="error" class="mt-3 text-sm font-bold text-rose-600">{{ error }}</p>
-      <p v-if="success" class="mt-3 text-sm font-bold text-emerald-600">{{ success }}</p>
+      <p class="px-1 text-center text-[12px] text-subtle">
+        Na Web, o navegador precisa estar aberto. No Android, o sistema agenda o lembrete.
+      </p>
+    </div>
 
-      <button type="button" class="btn mt-5 min-h-12 w-full rounded-2xl border-0 bg-emerald-400 font-black text-slate-950 disabled:opacity-50" :disabled="saving" @click="enable">{{ saving ? 'Salvando…' : settings.enabled ? 'Atualizar lembretes' : 'Ativar lembretes' }}</button>
-      <div class="mt-2 grid grid-cols-2 gap-2">
-        <button type="button" class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold dark:border-slate-700" @click="test">Testar alerta</button>
-        <button type="button" class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold disabled:opacity-40 dark:border-slate-700" :disabled="!settings.enabled || saving" @click="disable">Desativar</button>
-      </div>
-      <p class="mt-3 text-center text-[11px] text-slate-400">Na Web, o navegador precisa estar aberto. No Android, o sistema agenda o lembrete.</p>
+    <!-- Rodapé sticky -->
+    <template #footer>
+      <button
+        type="button"
+        :disabled="saving"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed disabled:cursor-wait disabled:opacity-50"
+        @click="enable"
+      >
+        {{ saving ? 'Salvando…' : settings.enabled ? 'Atualizar lembretes' : 'Ativar lembretes' }}
+      </button>
+    </template>
   </AppModal>
 </template>

@@ -42,8 +42,13 @@ function complete() {
     ref="input"
     v-bind="attrs"
     :value="props.modelValue"
+    type="text"
     inputmode="decimal"
     autocomplete="off"
+    autocapitalize="off"
+    autocorrect="off"
+    spellcheck="false"
+    enterkeyhint="done"
     @input="update"
     @blur="complete"
   />

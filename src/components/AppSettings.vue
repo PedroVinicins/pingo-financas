@@ -206,79 +206,365 @@ onBeforeUnmount(() => window.removeEventListener(APP_LOCK_CHANGED_EVENT, appLock
 </script>
 
 <template>
-  <div :class="props.embedded ? 'mx-auto min-h-dvh max-w-[1440px] px-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-7 lg:px-10 lg:py-9' : 'fixed inset-0 z-[80] overflow-y-auto bg-canvas px-5 py-6'" @click.self="!props.embedded && emit('close')">
+  <div
+    :class="props.embedded
+      ? 'mx-auto min-h-dvh max-w-[1440px] px-4 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-7 lg:px-10 lg:py-9'
+      : 'fixed inset-0 z-[80] overflow-y-auto bg-canvas px-4 py-6'"
+    @click.self="!props.embedded && emit('close')"
+  >
     <main :class="props.embedded ? '' : 'mx-auto max-w-4xl'">
-      <header class="flex items-start justify-between gap-4">
-        <div><p class="text-sm font-semibold text-brand">Pingo do seu jeito</p><h1 class="mt-1 text-[clamp(2rem,7vw,2.75rem)] font-extrabold tracking-[-0.045em]">Ajustes</h1><p class="mt-1 text-sm text-subtle">Perfil, aparência, notificações, atalhos e segurança.</p></div>
-        <button v-if="!props.embedded" class="grid size-11 place-items-center rounded-full bg-muted" aria-label="Fechar ajustes" @click="emit('close')"><X :size="19" /></button>
+      <!-- Cabeçalho -->
+      <header class="flex items-start justify-between gap-4 px-1">
+        <div class="min-w-0">
+          <p class="text-[13px] font-semibold text-brand">Pingo do seu jeito</p>
+          <h1 class="mt-1 text-[clamp(2rem,7vw,2.75rem)] font-semibold tracking-[-0.04em] text-ink">Ajustes</h1>
+          <p class="mt-1 text-[13px] text-subtle">Perfil, aparência, notificações, atalhos e segurança.</p>
+        </div>
+        <button
+          v-if="!props.embedded"
+          class="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-ink"
+          aria-label="Fechar ajustes"
+          @click="emit('close')"
+        >
+          <X :size="19" />
+        </button>
       </header>
 
       <div class="mt-7 grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div class="grid gap-7">
+        <div class="grid gap-6">
+          <!-- Perfil mobile (a sidebar só aparece em xl) -->
+          <div class="xl:hidden">
+            <ProfileCard :name="displayName" @edit="profileDraft = store.preferences.displayName; editingProfile = true" />
+          </div>
+
+          <!-- Orçamento -->
           <SettingsGroup title="Orçamento">
-            <SettingsRow label="Limite mensal" :description="budgetError || 'Usado no progresso do saldo principal.'">
-              <template #control><div class="flex min-w-0 items-center gap-2" @click.stop><span class="shrink-0 text-sm text-subtle">{{ currencySymbol(store.preferences.currency) }}</span><LocalizedNumberInput v-model="budgetDraft" class="h-10 min-w-0 w-28 max-w-full rounded-xl border border-line bg-canvas px-3 text-right text-sm font-semibold" placeholder="0,00" aria-label="Limite mensal" @blur="saveBudget" @keyup.enter="($event.target as HTMLInputElement).blur()" /></div></template>
+            <SettingsRow
+              label="Limite mensal"
+              :description="budgetError || 'Usado no progresso do saldo principal.'"
+            >
+              <template #control>
+                <div class="flex min-w-0 items-center gap-2" @click.stop>
+                  <span class="shrink-0 text-[15px] text-subtle">{{ currencySymbol(store.preferences.currency) }}</span>
+                  <LocalizedNumberInput
+                    v-model="budgetDraft"
+                    class="h-10 min-w-0 w-28 max-w-full rounded-[10px] border border-line bg-canvas px-3 text-right text-[15px] font-semibold text-ink focus:border-brand focus:outline-none"
+                    placeholder="0,00"
+                    aria-label="Limite mensal"
+                    @blur="saveBudget"
+                    @keyup.enter="($event.target as HTMLInputElement).blur()"
+                  />
+                </div>
+              </template>
             </SettingsRow>
           </SettingsGroup>
 
+          <!-- Aparência -->
           <SettingsGroup title="Aparência">
             <SettingsRow label="Tema" description="A opção Sistema acompanha o aparelho.">
-              <template #control><div class="flex rounded-xl bg-muted p-1" @click.stop><button v-for="option in ([['light','Claro'],['dark','Escuro'],['system','Sistema']] as const)" :key="option[0]" class="min-h-9 rounded-lg px-2 text-[11px] font-bold" :class="store.preferences.themeMode === option[0] ? 'bg-surface text-brand shadow-sm' : 'text-subtle'" @click="setTheme(option[0])">{{ option[1] }}</button></div></template>
+              <template #control>
+                <div class="flex rounded-[10px] bg-muted p-1" @click.stop>
+                  <button
+                    v-for="option in ([['light','Claro'],['dark','Escuro'],['system','Sistema']] as const)"
+                    :key="option[0]"
+                    class="min-h-9 rounded-[8px] px-2.5 text-[12px] font-semibold transition"
+                    :class="store.preferences.themeMode === option[0] ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+                    @click="setTheme(option[0])"
+                  >
+                    {{ option[1] }}
+                  </button>
+                </div>
+              </template>
             </SettingsRow>
-            <SettingsRow label="Privacidade do saldo" description="Oculta valores sem alterar o espaço do layout."><template #control><AppSwitch :model-value="store.balanceHidden" label="Ocultar valores financeiros" @update:model-value="store.toggleBalanceVisibility" /></template></SettingsRow>
+            <SettingsRow label="Privacidade do saldo" description="Oculta valores sem alterar o espaço do layout.">
+              <template #control>
+                <AppSwitch
+                  :model-value="store.balanceHidden"
+                  label="Ocultar valores financeiros"
+                  @update:model-value="store.toggleBalanceVisibility"
+                />
+              </template>
+            </SettingsRow>
           </SettingsGroup>
 
+          <!-- Moeda -->
           <SettingsGroup title="Moeda">
             <SettingsRow label="Moeda padrão" description="Define como todos os valores são exibidos no Pingo.">
-              <template #control><select :value="store.preferences.currency" class="h-10 max-w-40 cursor-pointer rounded-xl border border-line bg-canvas px-2 text-sm font-semibold" aria-label="Moeda padrão" @click.stop @change="setCurrency(($event.target as HTMLSelectElement).value as CurrencyCode)"><option v-for="currency in SUPPORTED_CURRENCIES" :key="currency.code" :value="currency.code">{{ currency.code }} · {{ currency.symbol }}</option></select></template>
+              <template #control>
+                <select
+                  :value="store.preferences.currency"
+                  class="h-10 max-w-40 cursor-pointer rounded-[10px] border border-line bg-canvas px-2 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
+                  aria-label="Moeda padrão"
+                  @click.stop
+                  @change="setCurrency(($event.target as HTMLSelectElement).value as CurrencyCode)"
+                >
+                  <option v-for="currency in SUPPORTED_CURRENCIES" :key="currency.code" :value="currency.code">
+                    {{ currency.code }} · {{ currency.symbol }}
+                  </option>
+                </select>
+              </template>
             </SettingsRow>
           </SettingsGroup>
 
-          <SettingsGroup title="Notificações">
-            <SettingsRow label="Contas próximas do vencimento"><template #control><AppSwitch :model-value="store.preferences.billsDueNotifications" label="Avisar contas próximas do vencimento" @update:model-value="updateBoolean('billsDueNotifications', $event)" /></template></SettingsRow>
-            <SettingsRow label="Atualizações da análise" description="Avisa problemas novos e envia um resumo semanal quando estiver tudo equilibrado."><template #control><AppSwitch :model-value="store.preferences.weeklySummaryNotifications" label="Receber atualizações da análise" :disabled="analysisNotificationBusy" @update:model-value="toggleAnalysisNotifications" /></template></SettingsRow>
-            <SettingsRow label="Lembrete para registrar gastos" :description="reminderSettings.enabled ? 'Ativo neste dispositivo.' : 'Desativado.'"><template #control><AppSwitch :model-value="store.preferences.expenseReminderNotifications" label="Lembrete para registrar gastos" :disabled="reminderBusy" @update:model-value="toggleExpenseReminder" /></template></SettingsRow>
-            <SettingsRow label="Frequência do lembrete"><template #control><select v-model="reminderFrequency" class="h-10 rounded-xl border border-line bg-canvas px-2 text-sm" @click.stop @change="updateReminderFrequency"><option :value="1">Diário</option><option :value="3">A cada 3 dias</option><option :value="7">Semanal</option></select></template></SettingsRow>
-            <SettingsRow label="Testar análise agora" description="Usa os valores e problemas encontrados neste mês." clickable @activate="testAnalysisNotification"><template #icon><Bell :size="18" class="text-brand" /></template></SettingsRow>
+          <!-- Alertas / Notificações -->
+          <SettingsGroup title="Alertas">
+            <SettingsRow label="Contas próximas do vencimento">
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.billsDueNotifications"
+                  label="Avisar contas próximas do vencimento"
+                  @update:model-value="updateBoolean('billsDueNotifications', $event)"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Alertas de análise" description="Avisa problemas novos e envia um resumo semanal quando estiver tudo equilibrado.">
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.weeklySummaryNotifications"
+                  label="Receber atualizações da análise"
+                  :disabled="analysisNotificationBusy"
+                  @update:model-value="toggleAnalysisNotifications"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Lembretes" :description="reminderSettings.enabled ? 'Ativo neste dispositivo.' : 'Desativado.'">
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.expenseReminderNotifications"
+                  label="Lembrete para registrar gastos"
+                  :disabled="reminderBusy"
+                  @update:model-value="toggleExpenseReminder"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Frequência do lembrete">
+              <template #control>
+                <select
+                  v-model="reminderFrequency"
+                  class="h-10 rounded-[10px] border border-line bg-canvas px-2 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
+                  @click.stop
+                  @change="updateReminderFrequency"
+                >
+                  <option :value="1">Diário</option>
+                  <option :value="3">A cada 3 dias</option>
+                  <option :value="7">Semanal</option>
+                </select>
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Testar análise agora" description="Usa os valores e problemas encontrados neste mês." clickable @activate="testAnalysisNotification">
+              <template #icon><Bell :size="18" class="text-brand" /></template>
+            </SettingsRow>
           </SettingsGroup>
 
+          <!-- Central do Pingo -->
           <SettingsGroup title="Central do Pingo">
-            <SettingsRow label="Agitar para novo gasto" description="Disponível na tela Início."><template #icon><Move3d :size="18" class="text-brand" /></template><template #control><AppSwitch :model-value="store.preferences.shakeToExpenseEnabled" label="Agitar para novo gasto" :disabled="sensorBusy" @update:model-value="toggleShake" /></template></SettingsRow>
-            <SettingsRow label="Sensibilidade"><template #control><select :value="store.preferences.shakeSensitivity" class="h-10 rounded-xl border border-line bg-canvas px-2 text-sm" @click.stop @change="store.updatePreferences({ shakeSensitivity: ($event.target as HTMLSelectElement).value as ShakeSensitivity })"><option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option></select></template></SettingsRow>
-            <SettingsRow label="Saudação pelo horário"><template #control><AppSwitch :model-value="store.preferences.greetingEnabled" label="Saudação pelo horário" @update:model-value="updateBoolean('greetingEnabled', $event)" /></template></SettingsRow>
-            <SettingsRow label="Radar de gastos diários"><template #icon><Gauge :size="18" class="text-brand" /></template><template #control><AppSwitch :model-value="store.preferences.dailySpendingAlertsEnabled" label="Radar de gastos diários" @update:model-value="updateBoolean('dailySpendingAlertsEnabled', $event)" /></template></SettingsRow>
-            <SettingsRow label="Modo de economia"><template #icon><BatteryCharging :size="18" class="text-brand" /></template><template #control><AppSwitch :model-value="store.preferences.economyMode" label="Modo de economia" @update:model-value="updateBoolean('economyMode', $event)" /></template></SettingsRow>
-            <SettingsRow label="Duração dos avisos"><template #control><select :value="store.preferences.feedbackDurationMs" class="h-10 rounded-xl border border-line bg-canvas px-2 text-sm" @click.stop @change="store.updatePreferences({ feedbackDurationMs: Number(($event.target as HTMLSelectElement).value) as FeedbackDurationMs })"><option :value="3000">3 s</option><option :value="4000">4 s</option><option :value="5000">5 s</option></select></template></SettingsRow>
+            <SettingsRow label="Agitar para novo gasto" description="Disponível na tela Início.">
+              <template #icon><Move3d :size="18" class="text-brand" /></template>
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.shakeToExpenseEnabled"
+                  label="Agitar para novo gasto"
+                  :disabled="sensorBusy"
+                  @update:model-value="toggleShake"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Sensibilidade">
+              <template #control>
+                <select
+                  :value="store.preferences.shakeSensitivity"
+                  class="h-10 rounded-[10px] border border-line bg-canvas px-2 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
+                  @click.stop
+                  @change="store.updatePreferences({ shakeSensitivity: ($event.target as HTMLSelectElement).value as ShakeSensitivity })"
+                >
+                  <option value="low">Baixa</option>
+                  <option value="medium">Média</option>
+                  <option value="high">Alta</option>
+                </select>
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Saudação pelo horário">
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.greetingEnabled"
+                  label="Saudação pelo horário"
+                  @update:model-value="updateBoolean('greetingEnabled', $event)"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Radar de gastos diários">
+              <template #icon><Gauge :size="18" class="text-brand" /></template>
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.dailySpendingAlertsEnabled"
+                  label="Radar de gastos diários"
+                  @update:model-value="updateBoolean('dailySpendingAlertsEnabled', $event)"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Modo de economia">
+              <template #icon><BatteryCharging :size="18" class="text-brand" /></template>
+              <template #control>
+                <AppSwitch
+                  :model-value="store.preferences.economyMode"
+                  label="Modo de economia"
+                  @update:model-value="updateBoolean('economyMode', $event)"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Duração dos avisos">
+              <template #control>
+                <select
+                  :value="store.preferences.feedbackDurationMs"
+                  class="h-10 rounded-[10px] border border-line bg-canvas px-2 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
+                  @click.stop
+                  @change="store.updatePreferences({ feedbackDurationMs: Number(($event.target as HTMLSelectElement).value) as FeedbackDurationMs })"
+                >
+                  <option :value="3000">3 s</option>
+                  <option :value="4000">4 s</option>
+                  <option :value="5000">5 s</option>
+                </select>
+              </template>
+            </SettingsRow>
           </SettingsGroup>
 
+          <!-- Tela inicial -->
           <SettingsGroup title="Tela inicial">
-            <SettingsRow v-for="widget in store.dashboardLayout.widgets" :key="widget.id" :label="DASHBOARD_WIDGETS[widget.id].label" :description="DASHBOARD_WIDGETS[widget.id].description"><template #control><AppSwitch :model-value="widget.visible" :label="`Mostrar ${DASHBOARD_WIDGETS[widget.id].label}`" @update:model-value="toggleWidget(widget.id, $event)" /></template></SettingsRow>
-            <SettingsRow label="Restaurar layout original" clickable @activate="resetHome"><template #icon><RefreshCw :size="18" class="text-brand" /></template></SettingsRow>
+            <SettingsRow
+              v-for="widget in store.dashboardLayout.widgets"
+              :key="widget.id"
+              :label="DASHBOARD_WIDGETS[widget.id].label"
+              :description="DASHBOARD_WIDGETS[widget.id].description"
+            >
+              <template #control>
+                <AppSwitch
+                  :model-value="widget.visible"
+                  :label="`Mostrar ${DASHBOARD_WIDGETS[widget.id].label}`"
+                  @update:model-value="toggleWidget(widget.id, $event)"
+                />
+              </template>
+            </SettingsRow>
+            <SettingsRow label="Restaurar layout original" clickable @activate="resetHome">
+              <template #icon><RefreshCw :size="18" class="text-brand" /></template>
+            </SettingsRow>
           </SettingsGroup>
 
-          <SettingsGroup title="Dados e segurança">
-            <SettingsRow label="Importar extrato bancário" description="Banco Inter e Nubank Beta. O arquivo é processado neste dispositivo." clickable @activate="showStatementImport = true"><template #icon><FileUp :size="18" class="text-brand" /></template></SettingsRow>
-            <SettingsRow label="Backup local" :value="exporting ? 'Preparando…' : ''" clickable @activate="downloadBackup"><template #icon><Download :size="18" class="text-brand" /></template></SettingsRow>
-            <SettingsRow label="Exportar CSV" :value="exportingCsv ? 'Preparando…' : ''" clickable @activate="downloadCsv"><template #icon><FileDown :size="18" class="text-brand" /></template></SettingsRow>
-            <SettingsRow label="Restaurar backup" description="Substitui os dados atuais após sua confirmação." clickable @activate="backupInput?.click()"><template #icon><Upload :size="18" class="text-brand" /></template></SettingsRow>
+          <!-- Segurança -->
+          <SettingsGroup title="Segurança">
+            <SettingsRow
+              label="Bloqueio com PIN"
+              :value="appLockConfig.enabled ? (appLockConfig.biometricEnabled ? 'PIN + biometria' : 'PIN ativo') : 'Desativado'"
+              description="Protege seus dados ao abrir ou retornar ao Pingo."
+              clickable
+              @activate="showAppLock = true"
+            >
+              <template #icon><LockKeyhole :size="18" :class="appLockConfig.enabled ? 'text-brand' : 'text-subtle'" /></template>
+            </SettingsRow>
+          </SettingsGroup>
+
+          <!-- Dados -->
+          <SettingsGroup title="Dados">
+            <SettingsRow label="Importar extrato" description="Banco Inter e Nubank Beta. O arquivo é processado neste dispositivo." clickable @activate="showStatementImport = true">
+              <template #icon><FileUp :size="18" class="text-brand" /></template>
+            </SettingsRow>
+            <SettingsRow label="Exportar backup" :value="exporting ? 'Preparando…' : ''" clickable @activate="downloadBackup">
+              <template #icon><Download :size="18" class="text-brand" /></template>
+            </SettingsRow>
+            <SettingsRow label="Exportar CSV" :value="exportingCsv ? 'Preparando…' : ''" clickable @activate="downloadCsv">
+              <template #icon><FileDown :size="18" class="text-brand" /></template>
+            </SettingsRow>
+            <SettingsRow label="Restaurar backup" description="Substitui os dados atuais após sua confirmação." clickable @activate="backupInput?.click()">
+              <template #icon><Upload :size="18" class="text-brand" /></template>
+            </SettingsRow>
             <input ref="backupInput" type="file" accept="application/json,.json" class="sr-only" aria-label="Selecionar backup do Pingo" @change="chooseBackup" />
-            <SettingsRow label="Bloqueio do aplicativo" :value="appLockConfig.enabled ? (appLockConfig.biometricEnabled ? 'PIN + biometria' : 'PIN ativo') : 'Desativado'" description="Protege seus dados ao abrir ou retornar ao Pingo." clickable @activate="showAppLock = true"><template #icon><LockKeyhole :size="18" :class="appLockConfig.enabled ? 'text-brand' : 'text-subtle'" /></template></SettingsRow>
-            <SettingsRow label="Reset total" description="Apaga permanentemente dados, preferências e automações deste dispositivo." danger clickable @activate="confirmingReset = true"><template #icon><RotateCcw :size="18" /></template></SettingsRow>
+          </SettingsGroup>
+
+          <!-- Zona de perigo -->
+          <SettingsGroup title="Zona de perigo">
+            <SettingsRow
+              label="Apagar todos os dados"
+              description="Apaga permanentemente dados, preferências e automações deste dispositivo."
+              danger
+              clickable
+              @activate="confirmingReset = true"
+            >
+              <template #icon><RotateCcw :size="18" /></template>
+            </SettingsRow>
           </SettingsGroup>
         </div>
 
-        <aside class="grid gap-5 xl:sticky xl:top-8">
+        <!-- Sidebar (desktop) -->
+        <aside class="hidden gap-5 xl:sticky xl:top-8 xl:grid">
           <ProfileCard :name="displayName" @edit="profileDraft = store.preferences.displayName; editingProfile = true" />
-          <article class="pingo-card p-5"><div class="flex items-center gap-3"><span class="grid size-11 place-items-center rounded-2xl bg-brand-soft text-brand"><HardDrive :size="20" /></span><div><h2 class="font-extrabold">{{ isTauriRuntime() ? 'SQLite local' : 'Dados neste navegador' }}</h2><p class="text-xs text-subtle">Seus dados permanecem no aparelho.</p></div></div><div class="mt-5 grid gap-3 text-sm"><p class="flex items-center gap-2"><ShieldCheck :size="17" class="text-brand" /> Importações processadas localmente</p><p class="flex items-center gap-2"><Database :size="17" class="text-brand" /> Sem conexão bancária automática</p><p class="flex items-center gap-2"><Smartphone :size="17" class="text-brand" /> Pingo 0.15.1</p></div></article>
-          <article class="rounded-pingo-lg bg-hero p-5 text-white"><Eye :size="20" class="text-violet-300" /><h2 class="mt-4 font-extrabold">Privacidade primeiro</h2><p class="mt-1 text-sm leading-relaxed text-white/55">Backup e extratos contêm informações financeiras. Guarde os arquivos em um local protegido.</p></article>
+
+          <article class="overflow-hidden rounded-[20px] bg-surface p-5">
+            <div class="flex items-center gap-3">
+              <span class="grid size-11 place-items-center rounded-[14px] bg-brand-soft text-brand">
+                <HardDrive :size="20" />
+              </span>
+              <div class="min-w-0">
+                <h2 class="text-[15px] font-semibold text-ink">
+                  {{ isTauriRuntime() ? 'SQLite local' : 'Dados neste navegador' }}
+                </h2>
+                <p class="text-[12px] text-subtle">Seus dados permanecem no aparelho.</p>
+              </div>
+            </div>
+            <div class="mt-5 grid gap-3 text-[13px] text-ink">
+              <p class="flex items-center gap-2"><ShieldCheck :size="17" class="text-brand" /> Importações processadas localmente</p>
+              <p class="flex items-center gap-2"><Database :size="17" class="text-brand" /> Sem conexão bancária automática</p>
+              <p class="flex items-center gap-2"><Smartphone :size="17" class="text-brand" /> Pingo 0.15.1</p>
+            </div>
+          </article>
+
+          <article class="rounded-[20px] bg-hero p-5 text-white">
+            <Eye :size="20" class="text-violet-300" />
+            <h2 class="mt-4 text-[15px] font-semibold">Privacidade primeiro</h2>
+            <p class="mt-1 text-[13px] leading-relaxed text-white/60">
+              Backup e extratos contêm informações financeiras. Guarde os arquivos em um local protegido.
+            </p>
+          </article>
         </aside>
       </div>
     </main>
   </div>
 
-  <AppModal v-if="editingProfile" as="form" aria-labelledby="edit-profile-title" root-class="z-[110]" panel-class="p-5 sm:max-w-md" @close="editingProfile = false" @submit="saveProfile">
-    <div class="flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-sm font-semibold text-brand">Perfil</p><h2 id="edit-profile-title" class="break-words text-2xl font-extrabold">Como chamar você?</h2></div><button type="button" class="pingo-modal-close" aria-label="Fechar" @click="editingProfile = false"><X :size="18" /></button></div><label class="mt-6 grid gap-2 text-sm font-semibold">Nome<input v-model="profileDraft" maxlength="60" autocomplete="name" class="h-12 rounded-xl border border-line bg-canvas px-4" placeholder="Seu nome" /></label><div class="pingo-modal-footer mt-5"><button class="pingo-modal-primary rounded-full">Salvar perfil</button></div>
+  <!-- Sub-modal: editar perfil -->
+  <AppModal
+    v-if="editingProfile"
+    as="form"
+    aria-labelledby="edit-profile-title"
+    grabber
+    root-class="z-[110]"
+    panel-class="sm:max-w-md"
+    @close="editingProfile = false"
+    @submit="saveProfile"
+  >
+    <div class="grid gap-5 px-4 pb-6 pt-4">
+      <header class="min-w-0 px-1">
+        <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-brand">Perfil</p>
+        <h2 id="edit-profile-title" class="mt-1 text-[22px] font-semibold text-ink">Como chamar você?</h2>
+      </header>
+      <label class="grid gap-2 text-[13px] font-semibold text-ink">
+        Nome
+        <input
+          v-model="profileDraft"
+          maxlength="60"
+          autocomplete="name"
+          class="h-12 rounded-[12px] border border-line bg-canvas px-4 text-[15px] text-ink focus:border-brand focus:outline-none"
+          placeholder="Seu nome"
+        />
+      </label>
+      <div class="flex flex-col gap-2">
+        <button type="submit" class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed">
+          Salvar perfil
+        </button>
+        <button type="button" class="min-h-12 w-full rounded-[14px] bg-surface px-5 text-[15px] font-semibold text-brand transition hover:bg-muted/60" @click="editingProfile = false">
+          Cancelar
+        </button>
+      </div>
+    </div>
   </AppModal>
+
   <FactoryResetDialog v-if="confirmingReset" :busy="resetting" @cancel="confirmingReset = false" @confirm="factoryReset" />
   <AppLockSettingsModal v-if="showAppLock" @close="showAppLock = false" @changed="appLockConfig = $event" />
   <BankStatementImport v-if="showStatementImport" :categories="store.categories" :cards="store.debitCards" :transactions="store.transactions" :busy="importingStatement" @close="showStatementImport = false" @import="importStatement" />

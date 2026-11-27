@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { AlertTriangle, X } from 'lucide-vue-next'
+import { AlertTriangle } from 'lucide-vue-next'
 import AppModal from './AppModal.vue'
 
 withDefaults(defineProps<{
@@ -19,15 +19,44 @@ onMounted(() => cancelButton.value?.focus())
 </script>
 
 <template>
-  <AppModal role="alertdialog" aria-labelledby="confirm-dialog-title" root-class="z-[110]" panel-class="p-5 sm:max-w-md sm:p-6" :closeable="!busy" @close="emit('cancel')">
-        <div class="flex items-start gap-3">
-          <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"><AlertTriangle :size="21" /></div>
-          <div class="min-w-0 flex-1"><h2 id="confirm-dialog-title" class="text-xl font-black">{{ title }}</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">{{ message }}</p></div>
-          <button :disabled="busy" class="pingo-modal-close" aria-label="Cancelar" @click="emit('cancel')"><X :size="18" /></button>
-        </div>
-        <div class="pingo-modal-footer mt-6 grid grid-cols-2 gap-2">
-          <button ref="cancelButton" :disabled="busy" class="pingo-modal-secondary" @click="emit('cancel')">Cancelar</button>
-          <button :disabled="busy" class="btn min-h-12 rounded-2xl border-0 bg-rose-600 px-4 text-sm font-black text-white disabled:opacity-50" @click="emit('confirm')">{{ busy ? 'Aguarde…' : confirmLabel }}</button>
-        </div>
+  <AppModal
+    role="alertdialog"
+    aria-labelledby="confirm-dialog-title"
+    root-class="z-[110]"
+    panel-class="sm:max-w-md"
+    :closeable="!busy"
+    @close="emit('cancel')"
+  >
+    <div class="grid gap-5 px-5 pb-6 pt-6 sm:px-6">
+      <!-- Cabeçalho: ícone + título + mensagem -->
+      <div class="flex flex-col items-center text-center">
+        <span class="grid size-14 place-items-center rounded-full bg-danger-soft text-danger">
+          <AlertTriangle :size="26" />
+        </span>
+        <h2 id="confirm-dialog-title" class="mt-4 text-[19px] font-semibold text-ink">{{ title }}</h2>
+        <p class="mt-2 max-w-sm text-[13px] leading-relaxed text-subtle">{{ message }}</p>
+      </div>
+
+      <!-- Ações -->
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          ref="cancelButton"
+          type="button"
+          :disabled="busy"
+          class="min-h-12 rounded-[14px] bg-muted px-4 text-[15px] font-semibold text-ink transition hover:bg-muted/80 disabled:opacity-50"
+          @click="emit('cancel')"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          :disabled="busy"
+          class="min-h-12 rounded-[14px] bg-danger px-4 text-[15px] font-semibold text-white transition hover:bg-danger/90 disabled:opacity-50"
+          @click="emit('confirm')"
+        >
+          {{ busy ? 'Aguarde…' : confirmLabel }}
+        </button>
+      </div>
+    </div>
   </AppModal>
 </template>

@@ -12,6 +12,13 @@ A proposta é unir a velocidade de um app de carteira no celular com ferramentas
 
 Consulte a [documentação completa](./docs/Pingo.md), com guias para [começar o projeto](./docs/start-projeto.md), [funcionalidades](./docs/funcionalidades.md), [mobile](./docs/funcionalidades-mobile.md), [arquitetura](./docs/arquitetura.md), [dados e persistência](./docs/dados-e-persistencia.md), [importação e backup](./docs/importacao-e-backup.md) e [desenvolvimento e validação](./docs/desenvolvimento-e-validacao.md).
 
+## Destaques da versão 0.15.2
+
+- importação de extratos identifica entradas, despesas, reembolsos e transferências;
+- lançamentos repetidos são detectados e a conciliação pode usar o saldo final do extrato;
+- backup e análises preservam a classificação dos lançamentos;
+- Android `versionCode` 15002 e cache Web atualizado automaticamente pela versão do pacote.
+
 ## Destaques da versão 0.15.1
 
 - campos de todos os modais permanecem dentro da tela em celulares estreitos;

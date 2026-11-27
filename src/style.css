@@ -5,42 +5,92 @@
 @layer base {
   :root {
     color-scheme: light;
-    --color-background: 247 247 250;
+
+    /* ===== Tokens existentes (mantidos) ===== */
+    --color-background: 246 246 249;
     --color-surface: 255 255 255;
-    --color-surface-muted: 241 241 245;
+    --color-surface-muted: 240 240 244;
     --color-text-primary: 21 21 26;
-    --color-text-secondary: 145 145 158;
-    --color-border: 232 232 238;
+    --color-text-secondary: 134 134 148;
+    --color-border: 228 228 235;
     --color-hero: 23 23 25;
     --color-hero-muted: 167 167 174;
-    --color-primary: 124 58 237;
-    --color-primary-soft: 237 233 254;
+
+    /* ===== Ação primária: azul do sistema (iOS) ===== */
+    --color-primary: 0 122 255;              /* #007AFF */
+    --color-primary-soft: 229 241 255;       /* #E5F1FF */
+    --color-primary-pressed: 0 98 204;       /* #0062CC */
+
+    /* ===== Semânticos ===== */
     --color-success: 34 197 94;
+    --color-success-soft: 231 248 240;
     --color-danger: 239 68 68;
+    --color-danger-soft: 255 235 234;
+    --color-vault: 249 115 22;               /* #F97316 — laranja da marca */
+    --color-vault-soft: 255 241 230;
+    --color-warning: 255 159 10;             /* #FF9F0A */
+
     --radius: 22px;
-    --shadow-soft: 0 16px 44px rgba(21, 21, 26, 0.07);
+    --shadow-soft: 0 1px 2px rgba(21, 21, 26, 0.04), 0 16px 40px -16px rgba(21, 21, 26, 0.14);
+    --shadow-float: 0 12px 40px rgba(15, 23, 42, 0.14);
+    --glass-alpha: 0.72;
+    --glass-highlight: rgba(255, 255, 255, 0.55);
+
+    /* ===== Custom properties para o AppModal novo ===== */
+    --pingo-canvas: #F2F2F7;
+    --pingo-surface: #FFFFFF;
+    --pingo-line: #E5E5EA;
+    --pingo-radius-lg: 24px;
+    --pingo-shadow-float: 0 12px 40px rgba(15, 23, 42, 0.14);
+    --pingo-safe-bottom: env(safe-area-inset-bottom, 0px);
   }
+
   :root.dark {
     color-scheme: dark;
-    --color-background: 15 15 18;
-    --color-surface: 25 25 30;
-    --color-surface-muted: 35 35 42;
+    --color-background: 14 14 17;
+    --color-surface: 28 28 34;
+    --color-surface-muted: 40 40 48;
     --color-text-primary: 247 247 250;
     --color-text-secondary: 164 164 177;
-    --color-border: 47 47 57;
+    --color-border: 50 50 60;
     --color-hero: 8 8 10;
     --color-hero-muted: 164 164 177;
-    --color-primary: 167 139 250;
-    --color-primary-soft: 46 34 74;
+
+    --color-primary: 10 132 255;             /* #0A84FF */
+    --color-primary-soft: 10 42 74;          /* #0A2A4A */
+    --color-primary-pressed: 0 90 190;
+
+    --color-success: 52 199 89;
+    --color-success-soft: 11 46 34;
+    --color-danger: 255 69 58;
+    --color-danger-soft: 58 18 16;
+    --color-vault: 251 146 60;
+    --color-vault-soft: 58 37 18;
+    --color-warning: 255 179 64;
+
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -16px rgba(0, 0, 0, 0.6);
+    --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.5);
+    --glass-alpha: 0.66;
+    --glass-highlight: rgba(255, 255, 255, 0.06);
+
+    --pingo-canvas: #000000;
+    --pingo-surface: #1C1C1E;
+    --pingo-line: #38383A;
+    --pingo-radius-lg: 24px;
+    --pingo-shadow-float: 0 12px 40px rgba(0, 0, 0, 0.5);
+    --pingo-safe-bottom: env(safe-area-inset-bottom, 0px);
   }
-  * { box-sizing: border-box; }
-  html { @apply scroll-smooth bg-canvas; }
+
+  html { @apply scroll-smooth bg-canvas; -webkit-text-size-adjust: 100%; }
   body {
     @apply m-0 min-h-dvh bg-canvas text-ink antialiased;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    letter-spacing: -0.011em;
     overscroll-behavior-y: none;
   }
-  button, input, select, textarea { @apply outline-none; font: inherit; }
+  button, input, select, textarea { @apply outline-none; font: inherit; letter-spacing: inherit; }
   a { color: inherit; text-decoration: none; }
   button, [role='button'], input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button:focus-visible, [role='button']:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
@@ -48,12 +98,117 @@
   }
   button:disabled { @apply cursor-not-allowed; }
   ::selection { @apply bg-brand-soft text-ink; }
+
+  @media (hover: hover) and (pointer: fine) {
+    * { scrollbar-width: thin; scrollbar-color: rgb(var(--color-text-secondary) / 0.4) transparent; }
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background: rgb(var(--color-text-secondary) / 0.4) padding-box;
+    }
+    *::-webkit-scrollbar-thumb:hover { background: rgb(var(--color-text-secondary) / 0.65) padding-box; }
+    *::-webkit-scrollbar-track { background: transparent; }
+  }
+}
+
+/* ============================================================
+   MAPEAMENTO TAILWIND
+   Os tokens `brand`, `positive`, `danger`, `vault`, `warning`,
+   `surface`, `muted`, `line`, `subtle`, `ink`, `canvas`, `hero`
+   já são usados nos componentes. Garantimos que eles existam.
+   Se você usa Tailwind v4 com `@theme`, os tokens `--color-*`
+   acima já são suficientes. Se usa `tailwind.config.js`, adicione:
+   colors: {
+     brand: 'rgb(var(--color-primary) / <alpha-value>)',
+     'brand-soft': 'rgb(var(--color-primary-soft) / <alpha-value>)',
+     'brand-pressed': 'rgb(var(--color-primary-pressed) / <alpha-value>)',
+     positive: 'rgb(var(--color-success) / <alpha-value>)',
+     'positive-soft': 'rgb(var(--color-success-soft) / <alpha-value>)',
+     danger: 'rgb(var(--color-danger) / <alpha-value>)',
+     'danger-soft': 'rgb(var(--color-danger-soft) / <alpha-value>)',
+     vault: 'rgb(var(--color-vault) / <alpha-value>)',
+     'vault-soft': 'rgb(var(--color-vault-soft) / <alpha-value>)',
+     warning: 'rgb(var(--color-warning) / <alpha-value>)',
+     line: 'rgb(var(--color-border) / <alpha-value>)',
+     surface: 'rgb(var(--color-surface) / <alpha-value>)',
+     muted: 'rgb(var(--color-surface-muted) / <alpha-value>)',
+     ink: 'rgb(var(--color-text-primary) / <alpha-value>)',
+     subtle: 'rgb(var(--color-text-secondary) / <alpha-value>)',
+     canvas: 'rgb(var(--color-background) / <alpha-value>)',
+     hero: 'rgb(var(--color-hero) / <alpha-value>)',
+   }
+   boxShadow: {
+     card: 'var(--shadow-soft)',
+     float: 'var(--shadow-float)',
+   }
+   ============================================================ */
+
+@layer components {
+  /* ===== Linguagem visual macOS (mantida para componentes antigos) ===== */
+
+  .mac-glass {
+    background: rgb(var(--color-surface) / var(--glass-alpha));
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    border: 0.5px solid rgb(var(--color-border) / 0.9);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 8px 24px -12px rgba(0, 0, 0, 0.2);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mac-glass { background: rgb(var(--color-surface) / 0.96); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .mac-glass { background: rgb(var(--color-surface)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+
+  .mac-group {
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgb(var(--color-surface));
+    border: 0.5px solid rgb(var(--color-border));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .mac-group > * + * { border-top: 0.5px solid rgb(var(--color-border)); }
+
+  .mac-row {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 14px;
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  .mac-row:hover { background: rgb(var(--color-surface-muted) / 0.7); }
+
+  .mac-tile {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 8px;
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 0.5px 0 rgba(255, 255, 255, 0.4);
+  }
+
+  .mac-card {
+    min-height: 150px;
+    border-radius: 20px;
+    padding: 18px;
+    background: rgb(var(--color-surface));
+    border: 0.5px solid rgb(var(--color-border));
+    box-shadow: var(--shadow-soft);
+  }
+
+  .mac-press { transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease; }
+  .mac-press:active { transform: scale(0.97); opacity: 0.88; }
 }
 
 @layer utilities {
   .safe-top { padding-top: env(safe-area-inset-top); }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
-  .touch-pan-x { touch-action: pan-x; }
   .keyboard-aware-modal { overscroll-behavior: contain; }
   .pingo-card { @apply rounded-pingo-lg border border-line bg-surface shadow-card; }
   .pingo-interactive { @apply transition duration-200 ease-pingo active:scale-[0.97]; }
@@ -64,8 +219,12 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
-/* Protege todos os painéis sobrepostos contra overflow em telas estreitas e
-   mantém o conteúdo alcançável quando o teclado virtual reduz a viewport. */
+/* ============================================================
+   APP MODAL — BASE (para modais que NÃO usam o AppModal novo)
+   Mantidas as regras antigas para os modais que ainda usam
+   `pingo-modal-backdrop` / `pingo-modal-panel` / `pingo-modal-footer`.
+   ============================================================ */
+
 :where(.pingo-modal-backdrop) > :is(form, section, div) {
   min-width: 0;
   max-width: 100%;
@@ -76,9 +235,6 @@
   overscroll-behavior: contain;
 }
 
-/* O DaisyUI posiciona `.modal` via CSS, sem adicionar as classes utilitárias
-   `fixed inset-0` ao HTML. Por isso os limites precisam partir do painel real.
-   `inline-size` também vence o tamanho intrínseco de date/time no WebView. */
 .pingo-modal-panel :where(label, fieldset) {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -95,12 +251,9 @@
   text-overflow: ellipsis;
 }
 
-/* Flex e grid não devem deixar textos longos alargarem cartões ou páginas. */
 #main-content :where(section, article, aside, div, dl, dt, dd) { min-width: 0; }
 #main-content :where(h1, h2, h3, h4, p, dd) { overflow-wrap: anywhere; }
 
-/* Todos os formulários sobrepostos usam a mesma camada, rolagem e área segura.
-   Isso também impede a navegação móvel de cobrir ações no rodapé. */
 .pingo-modal-backdrop {
   isolation: isolate;
   overflow: hidden;
@@ -118,15 +271,13 @@ body:has(.pingo-modal-backdrop), body.pingo-modal-open { overflow: hidden; }
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  border: 1px solid rgb(var(--color-border));
-  border-radius: 30px 30px 0 0;
+  border: 0.5px solid rgb(var(--color-border));
+  border-radius: 26px 26px 0 0;
   background: rgb(var(--color-surface));
   padding-bottom: max(1.25rem, calc(1rem + env(safe-area-inset-bottom)));
-  box-shadow: 0 24px 70px rgba(21, 21, 26, 0.18);
+  box-shadow: 0 24px 70px rgba(21, 21, 26, 0.22), inset 0 1px 0 var(--glass-highlight);
 }
 
-/* DaisyUI fornece a semântica visual e interativa de modal/btn; estas regras
-   adaptam os componentes ao bottom sheet do Pingo e às safe areas móveis. */
 .pingo-modal-backdrop.modal {
   inset: 0;
   width: 100%;
@@ -135,7 +286,9 @@ body:has(.pingo-modal-backdrop), body.pingo-modal-open { overflow: hidden; }
   max-height: none;
   padding: 0;
   place-items: end center;
-  background: rgba(21, 21, 26, 0.42);
+  background: rgba(21, 21, 26, 0.38);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   color: rgb(var(--color-text-primary));
   pointer-events: auto;
 }
@@ -157,11 +310,11 @@ body:has(.pingo-modal-backdrop), body.pingo-modal-open { overflow: hidden; }
 }
 
 .pingo-modal-primary {
-  @apply btn min-h-12 w-full rounded-2xl border-0 bg-brand px-5 font-extrabold text-white;
+  @apply btn min-h-12 w-full rounded-2xl border-0 bg-brand px-5 font-bold text-white;
 }
 
 .pingo-modal-secondary {
-  @apply btn min-h-12 rounded-2xl border-line bg-surface px-4 font-extrabold text-ink;
+  @apply btn min-h-12 rounded-2xl border-line bg-surface px-4 font-bold text-ink;
 }
 
 .pingo-modal-frame {
@@ -176,15 +329,102 @@ body:has(.pingo-modal-backdrop), body.pingo-modal-open { overflow: hidden; }
   background: transparent;
 }
 
+/* ============================================================
+   APP MODAL — VARIANTES NOVAS (AppModal com variant/grabber/footer-sticky)
+   Estas classes só são aplicadas pelo AppModal novo. Elas vencem
+   as regras base porque são mais específicas e vêm depois.
+   ============================================================ */
+
+/* Backdrop em modo stacked: sem escurecer, painel inteiro */
+.pingo-modal-backdrop.pingo-modal-stacked {
+  background: var(--pingo-canvas);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  place-items: stretch;
+  padding: 0;
+}
+
+/* Painel stacked: tela cheia, sem cantos, sem sombra */
+.pingo-modal-panel.pingo-modal-panel--stacked {
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Painel com rodapé sticky: grid de 3 linhas (header, corpo rolável, footer) */
+.pingo-modal-panel.pingo-modal-panel--footer-sticky {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Corpo rolável dentro do painel footer-sticky */
+.pingo-modal-panel--footer-sticky > .pingo-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.25rem 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Rodapé sticky com safe-area */
+.pingo-modal-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.75rem 1rem calc(0.75rem + var(--pingo-safe-bottom));
+  background: var(--pingo-surface);
+  border-top: 1px solid var(--pingo-line);
+}
+
+/* Header iOS (Cancelar / Título / Ação) */
+.pingo-modal-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--pingo-line);
+}
+.pingo-modal-header > :first-child { justify-self: start; }
+.pingo-modal-header > :last-child  { justify-self: end; }
+
+/* Alça (grabber) */
+.pingo-modal-grabber {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--pingo-line);
+  margin: 0.5rem auto 0;
+}
+
+/* Em desktop, painel stacked vira painel centralizado com cantos */
+@media (min-width: 640px) {
+  .pingo-modal-panel.pingo-modal-panel--stacked {
+    height: auto;
+    max-height: calc(100dvh - 4rem);
+    margin: 2rem auto;
+    border-radius: var(--pingo-radius-lg);
+    border: 0.5px solid rgb(var(--color-border));
+    box-shadow: var(--pingo-shadow-float);
+  }
+}
+
+/* ============================================================
+   MOBILE: bottom sheet (mantido para modais antigos)
+   ============================================================ */
+
 @media (max-width: 639px) {
-  .pingo-modal-backdrop {
-    /* No app Android os modais usam o mesmo fundo e permanecem acima da
-       navegação; o z-index individual preserva a ordem de modais aninhados. */
-    background: rgba(21, 21, 26, 0.42);
-    backdrop-filter: blur(4px);
-    /* Em Android, a altura visual pode diminuir com o teclado sem que 100dvh
-       acompanhe. Estas variáveis vêm de visualViewport e valem para todos os
-       modais, inclusive os que não possuem campos de valor. */
+  .pingo-modal-backdrop.modal {
+    background: rgba(21, 21, 26, 0.38);
     top: var(--pingo-modal-viewport-top, 0px);
     bottom: auto;
     height: var(--pingo-modal-viewport-height, 100dvh);
@@ -200,20 +440,18 @@ body:has(.pingo-modal-backdrop), body.pingo-modal-open { overflow: hidden; }
     touch-action: pan-y;
   }
 
-  /* Ações de formulários longos continuam visíveis no bottom sheet, inclusive
-     acima da área segura e do teclado do WebView Android. */
   .pingo-modal-footer {
     position: sticky;
     bottom: -1.25rem;
     z-index: 2;
     margin-inline: -1.25rem;
-    padding: 0.75rem 1.25rem max(1rem, calc(.75rem + env(safe-area-inset-bottom)));
-    background: rgb(var(--color-surface) / 0.96);
-    backdrop-filter: blur(12px);
+    padding: 0.75rem 1.25rem max(1rem, calc(0.75rem + env(safe-area-inset-bottom)));
+    background: rgb(var(--color-surface) / 0.92);
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    backdrop-filter: saturate(180%) blur(16px);
+    border-top: 0.5px solid rgb(var(--color-border));
   }
 
-  /* Evita o zoom automático do Safari/WebView ao focar controles pequenos,
-     sem reduzir os campos monetários que já usam uma tipografia maior. */
   .pingo-modal-panel :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='color']):not([inputmode='decimal']):not([inputmode='numeric']) {
     font-size: 16px;
   }
@@ -227,7 +465,7 @@ body:has(.pingo-modal-backdrop), body.pingo-modal-open { overflow: hidden; }
 
   .pingo-modal-panel {
     max-height: calc(100dvh - 2rem);
-    border-radius: 30px;
+    border-radius: 22px;
     padding-bottom: 1.5rem;
   }
 

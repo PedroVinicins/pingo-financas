@@ -17,7 +17,10 @@ src/
   App.vue                 Coordena navegação, inicialização, bloqueio e fluxos globais
   components/             Formulários, cartões, modais e componentes reutilizáveis
   data/                   Categorias iniciais
-  services/               Persistência, importação, análises, PWA, mobile e utilitários
+  services/               Importação, análises, PWA, mobile e regras de domínio
+    financeRepository.ts  Fachada para as operações financeiras e seleção do runtime
+    financeRepository/   Adaptador Web de localStorage e funções compartilhadas
+    backupValidation.ts  Validação do formato de backup antes da restauração
   stores/                 Estado e operações financeiras da aplicação
   types/                  Tipos compartilhados do domínio frontend
   views/                  Telas Contas, Início e Análises
@@ -51,7 +54,7 @@ financeRepository (seleciona Tauri ou localStorage)
 Comandos Tauri → services Rust → FinanceRepository → SQLite
 ```
 
-O frontend usa tipos em `src/types/finance.ts`. Em runtime Tauri, `financeRepository.ts` invoca comandos registrados em `src-tauri/src/lib.rs`; o core Rust aplica validações e operações que dependem do banco. Fora do Tauri, o mesmo serviço oferece implementação local por `localStorage`, utilizada pela versão Web e pelos testes do frontend.
+O frontend usa tipos em `src/types/finance.ts`. Em runtime Tauri, `financeRepository.ts` invoca comandos registrados em `src-tauri/src/lib.rs`; o core Rust aplica validações e operações que dependem do banco. Fora do Tauri, `financeRepository/localStorage.ts` concentra o adaptador local por `localStorage`, utilizado pela versão Web e pelos testes do frontend. A validação do backup fica isolada em `backupValidation.ts` e seus limites devem permanecer alinhados à validação independente do core Rust.
 
 Os cálculos monetários da store frontend usam centavos como `bigint`. No core, os valores são representados por `rust_decimal` e persistidos como texto decimal no SQLite, evitando operações monetárias com ponto flutuante binário.
 
@@ -63,7 +66,7 @@ O módulo de comandos expõe operações para transações, categorias, cartões
 
 ## PWA e assets
 
-O módulo `src/services/pwa.ts` registra o service worker somente para a build Web de produção; a execução Tauri não registra esse worker. `public/sw.js` cacheia o shell e assets do build e oferece atualização do cache. Fundos dos cartões e ícones em `public/` são assets locais.
+O módulo `src/services/pwa.ts` registra o service worker somente para a build Web de produção; a execução Tauri não registra esse worker. `public/sw.js` cacheia o shell e assets do build e oferece atualização do cache. O script `scripts/version-service-worker.mjs` injeta a versão de `package.json` no nome do cache durante cada build, invalidando o shell da versão anterior. Fundos dos cartões e ícones em `public/` são assets locais.
 
 ## Configurações
 

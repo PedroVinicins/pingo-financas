@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { ShieldCheck, X, Sparkles, CreditCard } from 'lucide-vue-next'
 import type { CardBackground, CardNetwork, CardPattern, NewDebitCardInput } from '../types/finance'
 import { localizedDecimalToStorage } from '../services/localizedNumber'
 import LocalizedNumberInput from './LocalizedNumberInput.vue'
 import AppModal from './AppModal.vue'
+import AppSwitch from './AppSwitch.vue'
 
 const props = withDefaults(defineProps<{
   existingCardsCount: number
@@ -34,6 +34,12 @@ const backgrounds: { id: CardBackground; label: string }[] = [
   { id: 'praia', label: 'Praia' },
   { id: 'cidade', label: 'Cidade' },
   { id: 'montanhas', label: 'Montanhas' },
+]
+
+const networks: { id: CardNetwork; label: string }[] = [
+  { id: 'mastercard', label: 'Mastercard' },
+  { id: 'visa', label: 'Visa' },
+  { id: 'elo', label: 'Elo' },
 ]
 
 const form = reactive({
@@ -106,145 +112,201 @@ function submit() {
 </script>
 
 <template>
-  <AppModal as="form" aria-labelledby="add-card-title" :root-class="elevated ? 'z-[120]' : 'z-50'" panel-class="p-5 sm:max-w-xl sm:p-6" :closeable="!busy" @close="emit('close')" @submit="submit">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <p class="text-sm font-bold text-emerald-600">Carteira</p>
-          <h2 id="add-card-title" class="text-2xl font-black tracking-tight">Adicionar cartão</h2>
-        </div>
-        <button type="button" :disabled="busy" class="pingo-modal-close" aria-label="Fechar" @click="emit('close')">
-          <X :size="20" />
-        </button>
-      </div>
+  <AppModal
+    as="form"
+    aria-labelledby="add-card-title"
+    variant="stacked"
+    grabber
+    footer-sticky
+    :root-class="elevated ? 'z-[120]' : 'z-50'"
+    panel-class="sm:max-w-xl"
+    :closeable="!busy"
+    @close="emit('close')"
+    @submit="submit"
+  >
+    <!-- Header iOS: Cancelar | Novo cartão | Salvar -->
+    <template #header>
+      <button
+        type="button"
+        :disabled="busy"
+        class="text-[15px] font-normal text-brand disabled:opacity-40"
+        @click="emit('close')"
+      >
+        Cancelar
+      </button>
+      <h2 id="add-card-title" class="text-[17px] font-semibold text-ink">Novo cartão</h2>
+      <button
+        type="submit"
+        :disabled="busy"
+        class="text-[15px] font-semibold text-brand disabled:opacity-40"
+      >
+        Salvar
+      </button>
+    </template>
 
-      <div class="mt-4 flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100">
-        <ShieldCheck :size="20" class="mt-0.5 shrink-0" />
-        <p><strong>Privacidade:</strong> informe somente os 4 últimos dígitos. O app não precisa de número completo, validade ou CVV.</p>
-      </div>
-
-      <!-- Preview Interativo do Cartão -->
-      <div class="mt-5">
-        <p class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Pré-visualização</p>
+    <!-- Corpo rolável -->
+    <div class="grid gap-6 px-4 pb-6 pt-2">
+      <!-- Prévia pequena -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Prévia</p>
         <div
-          class="relative flex h-48 w-full flex-col justify-between overflow-hidden rounded-2xl p-5 text-white shadow-xl transition-all duration-300"
+          class="relative flex h-40 w-full flex-col justify-between overflow-hidden rounded-[20px] p-4 text-white shadow-card"
           :style="{
             background: form.backgroundImage === 'none'
               ? `linear-gradient(135deg, ${selectedPalette.from}, ${selectedPalette.to})`
-              : `url(/card-backgrounds/${form.backgroundImage}.svg) center/cover`
+              : `url(/card-backgrounds/${form.backgroundImage}.svg) center/cover`,
           }"
         >
           <div class="flex items-start justify-between">
-            <div>
-              <p class="text-xs font-medium opacity-80">{{ form.issuer || 'NOME DO BANCO' }}</p>
-              <p class="text-lg font-bold tracking-wide">{{ form.name || 'Apelido do Cartão' }}</p>
+            <div class="min-w-0">
+              <p class="truncate text-[11px] font-medium opacity-80">{{ form.issuer || 'BANCO' }}</p>
+              <p class="truncate text-base font-semibold tracking-wide">{{ form.name || 'Apelido do cartão' }}</p>
             </div>
             <div class="flex items-center gap-2">
-              <span v-if="form.emoji" class="text-2xl">{{ form.emoji }}</span>
-              <span class="rounded-md bg-white/20 px-2 py-1 text-xs font-black uppercase backdrop-blur-md">
+              <span v-if="form.emoji" class="text-xl">{{ form.emoji }}</span>
+              <span class="rounded-md bg-white/20 px-2 py-0.5 text-[10px] font-bold uppercase backdrop-blur-md">
                 {{ form.network }}
               </span>
             </div>
           </div>
-
-          <div class="my-auto flex items-center gap-3">
-            <CreditCard :size="32" class="opacity-80" />
-            <span class="font-mono text-xl tracking-[0.2em]">•••• •••• •••• {{ form.lastFour || '0000' }}</span>
-          </div>
-
+          <p class="font-mono text-base tracking-[0.2em] opacity-90">••••  {{ form.lastFour || '0000' }}</p>
           <div class="flex items-end justify-between">
-            <div>
-              <p class="text-[10px] uppercase opacity-70">Titular</p>
-              <p class="font-mono text-sm uppercase tracking-wider">{{ form.holderName || 'SEU NOME AQUI' }}</p>
-            </div>
-            <span v-if="form.isDefault" class="rounded-full bg-emerald-500/80 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-              Principal
+            <p class="font-mono text-[11px] uppercase tracking-wider opacity-80">
+              {{ form.holderName || 'SEU NOME' }}
+            </p>
+            <span
+              v-if="form.isDefault"
+              class="rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold backdrop-blur-sm"
+            >
+              Padrão
             </span>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Formulário de Dados -->
-      <div class="mt-5 grid gap-4 sm:grid-cols-2">
-        <label class="grid gap-1.5 text-sm font-semibold">
-          Apelido do cartão
-          <input v-model="form.name" maxlength="40" placeholder="Ex.: Inter principal" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700" />
-        </label>
+      <!-- Lista agrupada: dados do cartão -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-32 shrink-0 text-[15px] text-ink">Apelido</span>
+            <input
+              v-model="form.name"
+              maxlength="40"
+              placeholder="Nubank"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-32 shrink-0 text-[15px] text-ink">Banco ou emissor</span>
+            <input
+              v-model="form.issuer"
+              maxlength="60"
+              placeholder="Nu Pagamentos"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-32 shrink-0 text-[15px] text-ink">Nome do titular</span>
+            <input
+              v-model="form.holderName"
+              maxlength="80"
+              placeholder="Senhor Vinicius"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] uppercase text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-32 shrink-0 text-[15px] text-ink">Últimos 4 dígitos</span>
+            <input
+              v-model="form.lastFour"
+              inputmode="numeric"
+              maxlength="4"
+              placeholder="4821"
+              class="min-w-0 flex-1 bg-transparent text-right font-mono text-[15px] tracking-[0.2em] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <div class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-32 shrink-0 text-[15px] text-ink">Limite de controle</span>
+            <LocalizedNumberInput
+              v-model="form.monthlySpendingLimit"
+              placeholder="R$ 1.000,00"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </div>
+          <label class="flex items-center justify-between gap-3 px-4 py-3">
+            <span class="text-[15px] text-ink">Usar como padrão</span>
+            <AppSwitch v-model="form.isDefault" label="Usar como padrão" />
+          </label>
+        </div>
+      </section>
 
-        <label class="grid gap-1.5 text-sm font-semibold">
-          Banco / emissor
-          <input v-model="form.issuer" maxlength="60" placeholder="Ex.: Banco Inter" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700" />
-        </label>
-
-        <label class="grid gap-1.5 text-sm font-semibold sm:col-span-2">
-          Nome do titular
-          <input v-model="form.holderName" maxlength="80" placeholder="Como aparece impresso no cartão" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 uppercase outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700" />
-        </label>
-
-        <label class="grid gap-1.5 text-sm font-semibold">
-          Últimos 4 dígitos
-          <input v-model="form.lastFour" inputmode="numeric" maxlength="4" placeholder="4242" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 font-mono tracking-[0.2em] outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700" />
-        </label>
-
-        <label class="grid gap-1.5 text-sm font-semibold">
-          Bandeira
-          <select v-model="form.network" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700">
-            <option value="mastercard">Mastercard</option>
-            <option value="visa">Visa</option>
-            <option value="elo">Elo</option>
-            <option value="other">Outra</option>
-          </select>
-        </label>
-
-        <label class="grid gap-1.5 text-sm font-semibold sm:col-span-2">
-          Limite mensal de controle <span class="font-normal text-slate-400">(opcional)</span>
-          <LocalizedNumberInput v-model="form.monthlySpendingLimit" placeholder="Ex.: 250,00" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700" />
-        </label>
-      </div>
-
-      <!-- Foto de Fundo -->
-      <div class="mt-5">
-        <p class="text-sm font-semibold">Foto de fundo</p>
-        <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+      <!-- Bandeira: seletor segmentado -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Bandeira</p>
+        <div class="grid grid-cols-3 gap-1 rounded-[14px] bg-muted p-1">
           <button
-            v-for="background in backgrounds"
-            :key="background.id"
+            v-for="network in networks"
+            :key="network.id"
             type="button"
-            class="overflow-hidden rounded-xl border text-[11px] font-bold transition"
-            :class="form.backgroundImage === background.id ? 'border-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900' : 'border-slate-200 dark:border-slate-700'"
-            @click="form.backgroundImage = background.id"
+            class="min-h-11 rounded-[10px] px-2 text-[13px] font-semibold transition"
+            :class="form.network === network.id ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+            @click="form.network = network.id"
           >
-            <span
-              class="block h-12 bg-slate-100 bg-cover bg-center dark:bg-slate-800"
-              :style="background.id === 'none' ? {} : { backgroundImage: `url(/card-backgrounds/${background.id}.svg)` }"
-            ></span>
-            <span class="block px-1 py-2 text-center">{{ background.label }}</span>
+            {{ network.label }}
           </button>
         </div>
-      </div>
+      </section>
 
-      <!-- Aparencia / Cores -->
-      <div class="mt-5">
-        <p class="text-sm font-semibold">Cor do cartão</p>
-        <div class="mt-2 flex flex-wrap gap-2">
+      <!-- Cores -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Cor do cartão</p>
+        <div class="flex flex-wrap gap-3">
           <button
             v-for="(palette, index) in palettes"
             :key="palette.name"
             type="button"
-            class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition"
-            :class="form.palette === index ? 'border-slate-950 ring-2 ring-slate-200 dark:border-white dark:ring-slate-800' : 'border-slate-200 dark:border-slate-700'"
+            class="grid size-11 place-items-center rounded-full transition"
+            :class="form.palette === index ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''"
+            :aria-label="palette.name"
+            :aria-pressed="form.palette === index"
             @click="form.palette = index"
           >
-            <span class="size-5 rounded-full" :style="{ background: `linear-gradient(135deg, ${palette.from}, ${palette.to})` }"></span>
-            {{ palette.name }}
+            <span
+              class="block size-9 rounded-full"
+              :style="{ background: `linear-gradient(135deg, ${palette.from}, ${palette.to})` }"
+            />
           </button>
         </div>
-      </div>
+      </section>
 
-      <!-- Textura e Sticker -->
-      <div class="mt-5 grid gap-4 sm:grid-cols-2">
-        <label class="grid gap-1.5 text-sm font-semibold">
-          Textura
-          <select v-model="form.pattern" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 outline-none transition focus:border-emerald-500 dark:border-slate-700">
+      <!-- Fundo -->
+      <section>
+        <p class="mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Fundo</p>
+        <div class="grid grid-cols-5 gap-2">
+          <button
+            v-for="background in backgrounds"
+            :key="background.id"
+            type="button"
+            class="overflow-hidden rounded-[14px] border text-[10px] font-semibold transition"
+            :class="form.backgroundImage === background.id ? 'border-brand ring-2 ring-brand/20' : 'border-line'"
+            @click="form.backgroundImage = background.id"
+          >
+            <span
+              class="block h-10 bg-muted bg-cover bg-center"
+              :style="background.id === 'none' ? {} : { backgroundImage: `url(/card-backgrounds/${background.id}.svg)` }"
+            />
+            <span class="block px-1 py-1.5 text-center">{{ background.label }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Textura e sticker -->
+      <section class="grid grid-cols-2 gap-3">
+        <label class="grid gap-1.5">
+          <span class="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Textura</span>
+          <select
+            v-model="form.pattern"
+            class="h-11 rounded-[12px] border border-line bg-surface px-3 text-[15px] text-ink focus:border-brand focus:outline-none"
+          >
             <option value="soft">Suave</option>
             <option value="waves">Ondas</option>
             <option value="dots">Pontos</option>
@@ -252,11 +314,13 @@ function submit() {
             <option value="aurora">Aurora</option>
           </select>
         </label>
-
-        <label class="grid gap-1.5 text-sm font-semibold">
-          Sticker <span class="font-normal text-slate-400">(opcional)</span>
-          <select v-model="form.emoji" class="rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 outline-none transition focus:border-emerald-500 dark:border-slate-700">
-            <option value="">Sem sticker</option>
+        <label class="grid gap-1.5">
+          <span class="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">Emoji</span>
+          <select
+            v-model="form.emoji"
+            class="h-11 rounded-[12px] border border-line bg-surface px-3 text-[15px] text-ink focus:border-brand focus:outline-none"
+          >
+            <option value="">Sem emoji</option>
             <option>💸</option>
             <option>🍊</option>
             <option>🎮</option>
@@ -269,26 +333,27 @@ function submit() {
             <option>🔥</option>
           </select>
         </label>
-      </div>
+      </section>
 
-      <!-- Definir como principal -->
-      <label class="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50">
-        <div>
-          <p class="font-bold text-sm">Definir como principal</p>
-          <p class="text-xs text-slate-500">Será selecionado automaticamente ao registrar novas despesas.</p>
-        </div>
-        <input v-model="form.isDefault" type="checkbox" class="size-5 accent-emerald-500" />
-      </label>
-
-      <!-- Mensagem de Erro -->
-      <p v-if="error || saveError" class="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" role="alert">
+      <!-- Erro -->
+      <p
+        v-if="error || saveError"
+        class="rounded-[12px] bg-danger-soft p-3 text-[13px] font-medium text-danger"
+        role="alert"
+      >
         {{ error || saveError }}
       </p>
+    </div>
 
-      <!-- Botão de Ação -->
-      <button type="submit" :disabled="busy" class="pingo-modal-footer btn mt-6 h-14 min-h-14 w-full rounded-2xl border-0 bg-emerald-600 font-bold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60">
-        <Sparkles :size="18" :class="busy ? 'animate-pulse' : ''" />
-        {{ busy ? 'Guardando…' : 'Adicionar à carteira' }}
+    <!-- Rodapé sticky -->
+    <template #footer>
+      <button
+        type="submit"
+        :disabled="busy"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed disabled:cursor-wait disabled:opacity-50"
+      >
+        {{ busy ? 'Salvando…' : 'Adicionar cartão' }}
       </button>
+    </template>
   </AppModal>
 </template>

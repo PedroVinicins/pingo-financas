@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
-  ArrowDownLeft, ArrowRightLeft, ArrowUpRight, CalendarClock, EyeOff, FileUp, Gauge,
-  ChevronRight, GripVertical, Landmark, LayoutGrid, Maximize2, Pencil, PiggyBank, Plus, ReceiptText,
-  ShieldCheck, Sparkles, TrendingDown, WalletCards, X,
+  ArrowDownLeft, ArrowRightLeft, ArrowUpRight, CalendarClock, ChevronRight, EyeOff, FileUp,
+  Gauge, GripVertical, Landmark, LayoutGrid, Maximize2, Pencil, PiggyBank, Plus, ShieldCheck,
+  Sparkles, TrendingDown,
 } from 'lucide-vue-next'
 import { centsToDecimal, decimalToCents, useFinanceStore } from '../stores/financeStore'
-import { formatCurrencyCents, privateCurrencyCents } from '../services/currency'
+import { privateCurrencyCents } from '../services/currency'
 import type {
   BankStatementImportInput, DashboardWidgetId, DashboardWidgetSize, NewRecurringRuleInput,
   NewTransactionInput, Transaction, TransactionType,
@@ -42,7 +42,15 @@ const showAllHistory = ref(false)
 const deletingTransaction = ref<Transaction | null>(null)
 const deleting = ref(false)
 
-function money(value: bigint) { return formatCurrencyCents(value, store.preferences.currency) }
+// Cabeçalho "vivo": ganha vidro e borda assim que a página rola
+const scrolled = ref(false)
+const topSentinel = ref<HTMLElement | null>(null)
+let scrollObserver: IntersectionObserver | undefined
+
+// Classes reaproveitadas (evita repetição e mantém o visual consistente)
+const groupCard = 'overflow-hidden rounded-[16px] bg-surface shadow-card'
+const sectionTitle = 'text-[12px] font-bold uppercase tracking-[0.12em] text-subtle'
+
 function privateMoney(value: bigint) { return privateCurrencyCents(value, store.preferences.currency, store.balanceHidden) }
 function widgetVisible(id: DashboardWidgetId) { return store.dashboardLayout.widgets.find((item) => item.id === id)?.visible !== false }
 function widgetClass(size: DashboardWidgetSize) {
@@ -96,7 +104,22 @@ const monthlyBudgetLabel = computed(() => {
   try { return privateMoney(decimalToCents(store.preferences.monthlyBudget)) }
   catch { return null }
 })
+// A barra do limite avisa visualmente: normal, perto do teto (80%) e estourado (100%)
+const budgetTone = computed(() => (budgetProgress.value ?? 0) >= 100 ? 'bg-red-500'
+  : (budgetProgress.value ?? 0) >= 80 ? 'bg-amber-500' : 'bg-brand')
+const savingsLabel = computed(() => store.reportingBalanceCents >= 0n ? 'Economia no mês' : 'Déficit no mês')
 const scoreLabel = computed(() => store.financialHealthScore >= 80 ? 'Excelente' : store.financialHealthScore >= 60 ? 'Boa' : store.financialHealthScore >= 40 ? 'Em atenção' : 'Precisa de cuidado')
+
+// Cada ação carrega o próprio comportamento (sem comparar textos de rótulo)
+const primaryActions = [
+  { label: 'Gasto', icon: ArrowUpRight, tone: 'bg-rose-500/15 text-rose-500', run: () => emit('newTransaction', 'expense', 'transaction') },
+  { label: 'Entrada', icon: ArrowDownLeft, tone: 'bg-emerald-500/15 text-emerald-500', run: () => emit('newTransaction', 'income', 'transaction') },
+  { label: 'Transferir', icon: ArrowRightLeft, tone: 'bg-sky-500/15 text-sky-500', run: () => emit('newTransaction', 'expense', 'vault') },
+]
+const utilityActions = [
+  { label: 'Importar extrato', icon: FileUp, run: () => { showStatementImport.value = true } },
+  { label: 'Corrigir saldo atual', icon: Pencil, run: () => { showBalanceEditor.value = true } },
+]
 
 function changePeriod(year: number, month: number) { store.setReportingPeriod(year, month) }
 async function save(input: NewTransactionInput) {
@@ -175,6 +198,13 @@ function setVisibility(id: DashboardWidgetId, visible: boolean) {
     if (widget) widget.visible = visible
   })
 }
+function hideBalanceBlock() {
+  persistLayout((layout) => {
+    for (const widget of layout.widgets) {
+      if (widget.id === 'available_balance' || widget.id === 'net_worth') widget.visible = false
+    }
+  })
+}
 function dragStart(id: DashboardWidgetId, event: DragEvent) {
   draggingWidget.value = id
   touchDropTarget.value = id
@@ -187,10 +217,7 @@ function dropWidget(id: DashboardWidgetId, event: DragEvent) {
   draggingWidget.value = null
   touchDropTarget.value = null
 }
-function dragEnd() {
-  draggingWidget.value = null
-  touchDropTarget.value = null
-}
+function dragEnd() { draggingWidget.value = null; touchDropTarget.value = null }
 function pointerStart(id: DashboardWidgetId, event: PointerEvent) {
   if (event.pointerType === 'mouse') return
   event.preventDefault()
@@ -231,102 +258,431 @@ function stopPointerTracking() {
 function widgetDragStyle(id: DashboardWidgetId) {
   if (draggingWidget.value !== id || !pointerOrigin) return undefined
   return {
-    transform: `translate3d(${dragOffset.value.x}px, ${dragOffset.value.y}px, 0) rotate(1deg) scale(1.035)`,
+    transform: `translate3d(${dragOffset.value.x}px, ${dragOffset.value.y}px, 0) scale(1.03)`,
     transition: 'none',
   }
 }
-onBeforeUnmount(stopPointerTracking)
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && customizing.value) customizing.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+  if (topSentinel.value && 'IntersectionObserver' in window) {
+    scrollObserver = new IntersectionObserver(([entry]) => { scrolled.value = !entry.isIntersecting })
+    scrollObserver.observe(topSentinel.value)
+  }
+})
+onBeforeUnmount(() => {
+  stopPointerTracking()
+  window.removeEventListener('keydown', handleKeydown)
+  scrollObserver?.disconnect()
+})
 </script>
 
 <template>
-  <main class="mx-auto max-w-[1260px] px-5 pb-8 pt-[calc(2rem+env(safe-area-inset-top))] sm:px-8 lg:px-12 lg:py-10">
-    <header class="mb-9 flex min-w-0 items-start justify-between gap-4">
-      <div class="flex min-w-0 flex-1 items-center gap-3 lg:block">
-        <img src="/pingo-icon.svg" alt="" class="size-11 shrink-0 rounded-2xl lg:hidden" />
-        <div class="min-w-0">
-          <p class="text-sm font-medium text-subtle">{{ greeting }},</p>
-          <h1 class="truncate text-[30px] font-extrabold leading-none tracking-[-0.045em] sm:text-[38px]">{{ displayName }}</h1>
-          <p class="mt-1 hidden text-sm text-subtle lg:block">Aqui está o resumo das suas finanças.</p>
-        </div>
+  <main class="mx-auto max-w-[1180px] px-4 pb-28 sm:px-6 lg:px-10 lg:pb-12">
+    <div ref="topSentinel" class="h-px" aria-hidden="true"></div>
+
+    <!-- Cabeçalho: grande no topo, vira barra de vidro ao rolar -->
+    <header
+      class="sticky top-0 z-30 -mx-4 mb-4 -mt-px flex min-w-0 items-center gap-3 border-b px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] transition-[background-color,border-color,backdrop-filter] duration-200 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
+      :class="scrolled
+        ? 'border-[rgb(var(--color-border)/0.8)] bg-[rgb(var(--color-background)/0.8)] backdrop-blur-xl backdrop-saturate-150'
+        : 'border-transparent bg-transparent'"
+    >
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[13px] font-medium leading-tight text-subtle">{{ greeting }}</p>
+        <h1 class="truncate text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink">{{ displayName }}</h1>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <MonthSelector :year="store.reportingYear" :month="store.reportingMonth" @change="changePeriod" />
-        <button class="pingo-interactive grid size-11 shrink-0 place-items-center rounded-full bg-brand text-white shadow-lg shadow-violet-500/25" aria-label="Nova transação" @click="emit('newTransaction', 'expense', 'transaction')"><Plus :size="22" stroke-width="2.5" /></button>
+        <button
+          type="button"
+          class="pingo-interactive hidden h-10 items-center gap-1.5 rounded-[11px] px-3 text-[13px] font-semibold sm:inline-flex"
+          :class="customizing ? 'bg-brand text-white' : 'bg-surface text-brand shadow-sm'"
+          :aria-pressed="customizing"
+          @click="customizing = !customizing"
+        >
+          <LayoutGrid :size="15" /> {{ customizing ? 'Concluir' : 'Personalizar' }}
+        </button>
+        <!-- No mobile quem cria é o botão flutuante; aqui só de sm para cima -->
+        <button
+          type="button"
+          class="pingo-interactive hidden size-10 shrink-0 place-items-center rounded-full bg-brand text-white shadow-sm sm:grid"
+          aria-label="Nova transação"
+          @click="emit('newTransaction', 'expense', 'transaction')"
+        >
+          <Plus :size="20" stroke-width="2.5" />
+        </button>
       </div>
     </header>
 
-    <Transition enter-active-class="transition duration-300 ease-pingo" enter-from-class="-translate-y-2 opacity-0" leave-active-class="transition duration-200 ease-pingo" leave-to-class="-translate-y-2 opacity-0">
-      <div v-if="customizing" class="-mt-4 mb-6 rounded-[1.5rem] border border-brand/30 bg-brand-soft p-4 text-sm shadow-sm">
-        <div class="flex items-start justify-between gap-3"><div><strong class="text-brand">Personalize do seu jeito</strong><p class="mt-1 text-xs text-subtle">Arraste, altere o tamanho ou oculte. Cada mudança é salva automaticamente.</p></div><button class="pingo-interactive grid size-10 shrink-0 place-items-center rounded-xl bg-surface" aria-label="Concluir personalização" @click="customizing = false"><X :size="18" /></button></div>
-        <div v-if="hiddenWidgets.length" class="mt-3 flex flex-wrap gap-2"><button v-for="widget in hiddenWidgets" :key="widget.id" class="pingo-interactive inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-surface px-3 text-xs font-bold" @click="setVisibility(widget.id, true)"><Plus :size="14" /> {{ DASHBOARD_WIDGETS[widget.id].label }}</button></div>
+    <!-- Painel de personalização -->
+    <Transition
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="-translate-y-1 opacity-0"
+      leave-active-class="transition duration-150 ease-in"
+      leave-to-class="-translate-y-1 opacity-0"
+    >
+      <div v-if="customizing" class="mb-5 rounded-[16px] border border-line bg-surface p-4 shadow-card">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong class="text-[15px] font-semibold text-ink">Personalizar início</strong>
+            <p class="mt-0.5 text-[12px] leading-relaxed text-subtle">
+              Arraste para reordenar, altere o tamanho ou oculte. Tudo é salvo automaticamente.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="pingo-interactive h-10 shrink-0 rounded-[11px] bg-brand px-4 text-[13px] font-semibold text-white"
+            @click="customizing = false"
+          >
+            Concluir
+          </button>
+        </div>
+        <div v-if="hiddenWidgets.length" class="mt-3 flex flex-wrap gap-1.5">
+          <button
+            v-for="widget in hiddenWidgets"
+            :key="widget.id"
+            type="button"
+            class="pingo-interactive inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-[12px] font-semibold text-ink"
+            @click="setVisibility(widget.id, true)"
+          >
+            <Plus :size="13" /> {{ DASHBOARD_WIDGETS[widget.id].label }}
+          </button>
+        </div>
       </div>
     </Transition>
 
-    <section class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+    <!-- Saldo + Acesso rápido -->
+    <section class="grid grid-cols-1 gap-4 xl:grid-cols-12">
       <div v-if="widgetVisible('available_balance') || widgetVisible('net_worth')" class="min-w-0 xl:col-span-8">
-        <div v-if="customizing" class="mb-2 flex items-center gap-2 rounded-2xl border border-line bg-surface p-2"><span class="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><GripVertical :size="18" /></span><strong class="min-w-0 flex-1 truncate text-xs">Saldo e patrimônio</strong><button class="grid size-10 place-items-center rounded-xl text-subtle hover:bg-muted" aria-label="Ocultar saldo" @click="setVisibility('available_balance', false); setVisibility('net_worth', false)"><EyeOff :size="16" /></button></div>
-        <BalanceHeroCard :balance="privateMoney(heroBalance)" :balance-label="heroBalanceLabel" :month="monthLabel" :income="privateMoney(store.reportingIncomeCents)" :expense="privateMoney(store.reportingExpenseCents)" :net-worth="widgetVisible('net_worth') && store.reportingPeriodIsCurrent ? privateMoney(store.balanceCents) : ''" :hidden="store.balanceHidden" :budget-progress="budgetProgress" @toggle-privacy="store.toggleBalanceVisibility" @details="emit('navigate', 'analytics')" />
+        <div v-if="customizing" class="mb-2 flex items-center gap-2 rounded-[12px] bg-surface p-2 shadow-card">
+          <span class="grid size-10 place-items-center rounded-[10px] bg-brand-soft text-brand"><GripVertical :size="17" /></span>
+          <strong class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">Saldo e patrimônio</strong>
+          <button
+            type="button"
+            class="pingo-interactive grid size-10 place-items-center rounded-[10px] text-subtle hover:bg-muted"
+            aria-label="Ocultar saldo"
+            @click="hideBalanceBlock"
+          >
+            <EyeOff :size="16" />
+          </button>
+        </div>
+        <BalanceHeroCard
+          :balance="privateMoney(heroBalance)"
+          :balance-label="heroBalanceLabel"
+          :month="monthLabel"
+          :income="privateMoney(store.reportingIncomeCents)"
+          :expense="privateMoney(store.reportingExpenseCents)"
+          :net-worth="widgetVisible('net_worth') && store.reportingPeriodIsCurrent ? privateMoney(store.balanceCents) : ''"
+          :hidden="store.balanceHidden"
+          :budget-progress="budgetProgress"
+          @toggle-privacy="store.toggleBalanceVisibility"
+          @details="emit('navigate', 'analytics')"
+        />
       </div>
 
-      <aside class="soft-shadow min-w-0 rounded-[var(--radius)] border border-line bg-surface p-6 xl:col-span-4">
-        <div class="mb-5 flex items-center justify-between gap-3">
-          <h2 class="text-lg font-bold">Acesso rápido</h2>
-          <div class="flex items-center gap-2">
-            <span v-if="budgetProgress !== null" class="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">{{ Math.round(budgetProgress) }}% usado</span>
-            <button class="grid size-9 place-items-center rounded-xl bg-muted text-subtle" aria-label="Personalizar início" @click="customizing = !customizing"><LayoutGrid :size="18" /></button>
-          </div>
+      <aside class="min-w-0 xl:col-span-4">
+        <div class="mb-2 flex items-center justify-between px-1">
+          <h2 :class="sectionTitle">Acesso rápido</h2>
+          <span v-if="budgetProgress !== null" class="text-[12px] font-semibold tabular-nums text-subtle">
+            {{ Math.round(budgetProgress) }}% do limite usado
+          </span>
         </div>
-        <div class="space-y-3">
-          <button class="pingo-interactive flex min-h-14 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left font-semibold" @click="emit('newTransaction', 'expense', 'transaction')"><span class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-brand"><ArrowUpRight :size="18" /></span><span class="min-w-0 flex-1 truncate">Adicionar gasto</span><ChevronRight :size="18" class="shrink-0 text-subtle" /></button>
-          <button class="pingo-interactive flex min-h-14 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left font-semibold" @click="emit('newTransaction', 'income', 'transaction')"><span class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-brand"><ArrowDownLeft :size="18" /></span><span class="min-w-0 flex-1 truncate">Adicionar entrada</span><ChevronRight :size="18" class="shrink-0 text-subtle" /></button>
-          <button class="pingo-interactive flex min-h-14 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left font-semibold" @click="emit('newTransaction', 'expense', 'vault')"><span class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-brand"><ArrowRightLeft :size="18" /></span><span class="min-w-0 flex-1 truncate">Fazer transferência</span><ChevronRight :size="18" class="shrink-0 text-subtle" /></button>
+
+        <!-- Três ações principais lado a lado -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            v-for="action in primaryActions"
+            :key="action.label"
+            type="button"
+            class="pingo-interactive flex flex-col items-center gap-2 rounded-[16px] bg-surface px-2 py-3.5 shadow-card"
+            @click="action.run()"
+          >
+            <span class="grid size-10 place-items-center rounded-full" :class="action.tone"><component :is="action.icon" :size="18" stroke-width="2.4" /></span>
+            <span class="text-[12px] font-semibold text-ink">{{ action.label }}</span>
+          </button>
         </div>
-        <div class="mt-4 grid grid-cols-2 gap-2">
-          <button class="pingo-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line px-3 text-xs font-bold hover:bg-muted" @click="showStatementImport = true"><FileUp :size="16" class="text-brand" /> Importar</button>
-          <button class="pingo-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line px-3 text-xs font-bold hover:bg-muted" @click="showBalanceEditor = true"><Pencil :size="16" class="text-brand" /> Corrigir saldo atual</button>
+
+        <!-- Utilitários em lista agrupada -->
+        <div class="mt-2 divide-y divide-line" :class="groupCard">
+          <button
+            v-for="action in utilityActions"
+            :key="action.label"
+            type="button"
+            class="flex min-h-[52px] w-full items-center gap-3 px-4 text-left transition hover:bg-muted active:bg-muted"
+            @click="action.run()"
+          >
+            <span class="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-soft text-brand"><component :is="action.icon" :size="16" /></span>
+            <span class="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{{ action.label }}</span>
+            <ChevronRight :size="16" class="shrink-0 text-subtle" aria-hidden="true" />
+          </button>
         </div>
+
+        <button
+          type="button"
+          class="pingo-interactive mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-surface text-[13px] font-semibold text-brand shadow-sm sm:hidden"
+          @click="customizing = !customizing"
+        >
+          <LayoutGrid :size="15" /> {{ customizing ? 'Concluir' : 'Personalizar início' }}
+        </button>
       </aside>
     </section>
 
-    <section class="mt-12 grid grid-cols-1 gap-5 xl:grid-cols-8">
+    <!-- Histórico + Resumo -->
+    <section class="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-8">
       <article v-if="widgetVisible('history')" class="min-w-0 xl:col-span-5">
-        <div class="mb-4 flex items-center justify-between gap-3"><h2 class="truncate text-[23px] font-bold tracking-tight">{{ showAllHistory ? 'Histórico completo' : 'Últimas transações' }}</h2><button v-if="store.sortedTransactions.length > 5" class="min-h-11 shrink-0 cursor-pointer px-2 text-sm font-bold text-brand hover:underline" @click="showAllHistory = !showAllHistory">{{ showAllHistory ? 'Ver 5' : 'Ver todas' }}</button></div>
-        <TransactionList :transactions="historyTransactions" :categories="store.categories" :cards="store.debitCards" editable @edit="edit" />
+        <div class="mb-2 flex items-center justify-between gap-3 px-1">
+          <h2 class="truncate" :class="sectionTitle">{{ showAllHistory ? 'Histórico completo' : 'Recentes' }}</h2>
+          <button
+            v-if="store.sortedTransactions.length > 5"
+            type="button"
+            class="min-h-10 shrink-0 px-1 text-[13px] font-semibold text-brand hover:underline"
+            @click="showAllHistory = !showAllHistory"
+          >
+            {{ showAllHistory ? 'Ver menos' : 'Ver todas' }}
+          </button>
+        </div>
+        <div :class="groupCard">
+          <TransactionList
+            :transactions="historyTransactions"
+            :categories="store.categories"
+            :cards="store.debitCards"
+            editable
+            @edit="edit"
+          />
+        </div>
       </article>
 
-      <aside class="soft-shadow min-w-0 rounded-[var(--radius)] border border-line bg-surface p-6 xl:col-span-3">
-        <h2 class="text-lg font-bold">Resumo do mês</h2>
-        <div class="mt-6">
-          <p class="text-sm text-subtle">Economia no mês</p>
-          <p class="mt-1 truncate text-2xl font-extrabold tabular-nums" :class="store.reportingBalanceCents >= 0n ? '' : 'text-red-500'">{{ privateMoney(store.reportingBalanceCents) }}</p>
+      <aside class="min-w-0 xl:col-span-3">
+        <h2 class="mb-2 px-1" :class="sectionTitle">Resumo do mês</h2>
+        <div :class="groupCard">
+          <div class="border-b border-line px-4 py-4">
+            <p class="text-[12px] font-medium text-subtle">{{ savingsLabel }}</p>
+            <p
+              class="mt-0.5 truncate text-[26px] font-bold tabular-nums tracking-[-0.03em]"
+              :class="store.reportingBalanceCents >= 0n ? 'text-ink' : 'text-red-500'"
+            >
+              {{ privateMoney(store.reportingBalanceCents) }}
+            </p>
+          </div>
+          <div v-if="budgetProgress !== null && monthlyBudgetLabel" class="border-b border-line px-4 py-3.5">
+            <div class="mb-2 flex min-w-0 justify-between gap-3 text-[13px]">
+              <span class="text-subtle">Limite mensal</span>
+              <strong class="truncate font-semibold tabular-nums text-ink">{{ monthlyBudgetLabel }}</strong>
+            </div>
+            <div
+              class="h-1.5 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-label="Limite mensal usado"
+              :aria-valuenow="Math.min(Math.round(budgetProgress), 100)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <div
+                class="h-full rounded-full transition-[width,background-color] duration-500 ease-out"
+                :class="budgetTone"
+                :style="{ width: `${Math.min(budgetProgress, 100)}%` }"
+              />
+            </div>
+          </div>
+          <template v-if="categoryRows.length">
+            <div
+              v-for="row in categoryRows"
+              :key="row.id"
+              class="flex min-w-0 items-center gap-3 border-b border-line px-4 py-3 text-[13px] last:border-b-0"
+            >
+              <CategoryIcon :category="row.category" kind="expense" :size="15" />
+              <span class="min-w-0 flex-1 truncate font-semibold text-ink">{{ row.category?.name ?? 'Sem categoria' }}</span>
+              <span class="shrink-0 text-[12px] tabular-nums text-subtle">{{ Math.round(row.percentage) }}%</span>
+              <strong class="shrink-0 font-semibold tabular-nums text-ink">{{ privateMoney(row.amount) }}</strong>
+            </div>
+          </template>
+          <p v-else class="px-4 py-4 text-[13px] text-subtle">Nenhuma movimentação neste mês.</p>
         </div>
-        <div v-if="budgetProgress !== null && monthlyBudgetLabel" class="mt-6">
-          <div class="mb-2 flex min-w-0 justify-between gap-3 text-sm"><span class="text-subtle">Limite mensal</span><strong class="truncate tabular-nums">{{ monthlyBudgetLabel }}</strong></div>
-          <div class="h-2 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full bg-brand transition-[width] duration-300" :style="{ width: `${Math.min(budgetProgress, 100)}%` }"></div></div>
-        </div>
-        <div v-if="categoryRows.length" class="mt-6"><p class="mb-3 text-sm text-subtle">Maiores categorias</p><div class="grid gap-3"><div v-for="row in categoryRows" :key="row.id" class="flex min-w-0 items-center gap-2 text-sm"><CategoryIcon :category="row.category" kind="expense" :size="15" /><span class="min-w-0 flex-1 truncate">{{ row.category?.name ?? 'Sem categoria' }}</span><strong class="shrink-0 tabular-nums">{{ privateMoney(row.amount) }}</strong></div></div></div>
-        <p v-else class="mt-6 rounded-2xl bg-muted p-4 text-sm text-subtle">Nenhuma movimentação neste mês.</p>
       </aside>
     </section>
 
-    <TransitionGroup v-if="visibleOptionalWidgets.length" tag="section" appear class="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-12" enter-active-class="transition duration-300 ease-pingo" enter-from-class="translate-y-3 scale-[.98] opacity-0" leave-active-class="transition duration-200 ease-pingo" leave-to-class="translate-y-3 scale-[.98] opacity-0" move-class="transition-transform duration-500 ease-pingo">
-      <div v-for="widget in visibleOptionalWidgets" :key="widget.id" :data-dashboard-widget="widget.id" class="relative min-w-0 will-change-transform transition-[filter,opacity,box-shadow] duration-200 ease-pingo" :class="[widgetClass(widget.size), draggingWidget === widget.id ? 'z-40 cursor-grabbing opacity-95 drop-shadow-2xl' : '', touchDropTarget === widget.id && draggingWidget !== widget.id ? 'rounded-pingo-lg ring-2 ring-brand ring-offset-4 ring-offset-canvas' : '']" :style="widgetDragStyle(widget.id)" @dragenter.prevent="touchDropTarget = widget.id" @dragover.prevent @drop="dropWidget(widget.id, $event)">
-        <div v-if="customizing" class="mb-2 flex items-center gap-2 rounded-2xl border border-brand/25 bg-surface p-2 shadow-sm transition duration-200 ease-pingo" :class="draggingWidget === widget.id ? 'border-brand bg-brand-soft shadow-lg' : ''"><button draggable="true" class="grid size-10 touch-none cursor-grab place-items-center rounded-xl bg-brand-soft text-brand active:cursor-grabbing active:scale-95" :aria-label="`Arrastar ${DASHBOARD_WIDGETS[widget.id].label}`" @dragstart="dragStart(widget.id, $event)" @dragend="dragEnd" @pointerdown="pointerStart(widget.id, $event)"><GripVertical :size="18" /></button><strong class="min-w-0 flex-1 truncate text-xs">{{ DASHBOARD_WIDGETS[widget.id].label }}</strong><button class="pingo-interactive inline-flex h-10 items-center gap-1 rounded-xl bg-muted px-2 text-[10px] font-bold" @click="cycleSize(widget.id)"><Maximize2 :size="14" /> {{ widget.size === 'small' ? 'P' : widget.size === 'medium' ? 'M' : 'G' }}</button><button class="pingo-interactive grid size-10 place-items-center rounded-xl text-subtle hover:bg-muted" @click="setVisibility(widget.id, false)"><EyeOff :size="16" /></button></div>
+    <!-- Widgets opcionais -->
+    <TransitionGroup
+      v-if="visibleOptionalWidgets.length"
+      tag="section"
+      appear
+      class="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-12"
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="translate-y-2 opacity-0"
+      leave-active-class="transition duration-150 ease-in"
+      leave-to-class="translate-y-2 opacity-0"
+      move-class="transition-transform duration-300 ease-out"
+    >
+      <div
+        v-for="widget in visibleOptionalWidgets"
+        :key="widget.id"
+        :data-dashboard-widget="widget.id"
+        class="relative min-w-0 will-change-transform transition-[filter,opacity,box-shadow] duration-200 ease-out"
+        :class="[
+          widgetClass(widget.size),
+          draggingWidget === widget.id ? 'z-40 cursor-grabbing opacity-95 drop-shadow-xl' : '',
+          touchDropTarget === widget.id && draggingWidget !== widget.id ? 'rounded-[20px] ring-2 ring-brand ring-offset-4 ring-offset-canvas' : '',
+        ]"
+        :style="widgetDragStyle(widget.id)"
+        @dragenter.prevent="touchDropTarget = widget.id"
+        @dragover.prevent
+        @drop="dropWidget(widget.id, $event)"
+      >
+        <div
+          v-if="customizing"
+          class="mb-2 flex items-center gap-2 rounded-[12px] bg-surface p-2 shadow-card"
+          :class="draggingWidget === widget.id ? 'ring-2 ring-brand' : ''"
+        >
+          <button
+            type="button"
+            draggable="true"
+            class="grid size-10 touch-none cursor-grab place-items-center rounded-[10px] bg-brand-soft text-brand active:cursor-grabbing active:scale-95"
+            :aria-label="`Arrastar ${DASHBOARD_WIDGETS[widget.id].label}`"
+            @dragstart="dragStart(widget.id, $event)"
+            @dragend="dragEnd"
+            @pointerdown="pointerStart(widget.id, $event)"
+          >
+            <GripVertical :size="17" />
+          </button>
+          <strong class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
+            {{ DASHBOARD_WIDGETS[widget.id].label }}
+          </strong>
+          <button
+            type="button"
+            class="pingo-interactive inline-flex h-10 items-center gap-1 rounded-[10px] bg-muted px-2.5 text-[11px] font-semibold text-ink"
+            :aria-label="`Alterar tamanho de ${DASHBOARD_WIDGETS[widget.id].label}`"
+            @click="cycleSize(widget.id)"
+          >
+            <Maximize2 :size="13" /> {{ widget.size === 'small' ? 'P' : widget.size === 'medium' ? 'M' : 'G' }}
+          </button>
+          <button
+            type="button"
+            class="pingo-interactive grid size-10 place-items-center rounded-[10px] text-subtle hover:bg-muted"
+            :aria-label="`Ocultar ${DASHBOARD_WIDGETS[widget.id].label}`"
+            @click="setVisibility(widget.id, false)"
+          >
+            <EyeOff :size="16" />
+          </button>
+        </div>
 
-        <article v-if="widget.id === 'vault_total'" class="pingo-card min-h-40 p-5"><PiggyBank :size="21" class="text-brand" /><p class="mt-5 text-xs font-semibold text-subtle">Nos porquinhos</p><p class="mt-1 truncate text-2xl font-extrabold tabular-nums" :title="privateMoney(store.vaultTotalCents)">{{ privateMoney(store.vaultTotalCents) }}</p></article>
-        <article v-else-if="widget.id === 'month_expenses'" class="pingo-card min-h-40 p-5"><TrendingDown :size="21" class="text-brand" /><p class="mt-5 text-xs font-semibold text-subtle">Gastos no período</p><p class="mt-1 truncate text-2xl font-extrabold tabular-nums">{{ privateMoney(store.reportingExpenseCents) }}</p></article>
-        <article v-else-if="widget.id === 'daily_budget'" class="min-h-40 rounded-pingo-lg bg-brand p-5 text-white shadow-card"><CalendarClock :size="21" /><p class="mt-5 text-xs font-semibold text-white/60">Posso gastar hoje</p><p class="mt-1 truncate text-2xl font-extrabold tabular-nums">{{ privateMoney(store.dailyBudgetCents) }}</p></article>
-        <article v-else-if="widget.id === 'month_balance'" class="pingo-card min-h-40 p-5"><Landmark :size="21" class="text-brand" /><p class="mt-5 text-xs font-semibold text-subtle">Resultado do período</p><p class="mt-1 truncate text-2xl font-extrabold tabular-nums">{{ privateMoney(store.reportingBalanceCents) }}</p></article>
+        <article v-if="widget.id === 'vault_total'" class="p-4" :class="groupCard">
+          <span class="grid size-9 place-items-center rounded-[10px] bg-pink-500/15 text-pink-500"><PiggyBank :size="16" /></span>
+          <p class="mt-4 text-[12px] font-medium text-subtle">Nos porquinhos</p>
+          <p class="mt-0.5 truncate text-[22px] font-semibold tabular-nums tracking-[-0.025em] text-ink">{{ privateMoney(store.vaultTotalCents) }}</p>
+        </article>
+        <article v-else-if="widget.id === 'month_expenses'" class="p-4" :class="groupCard">
+          <span class="grid size-9 place-items-center rounded-[10px] bg-rose-500/15 text-rose-500"><TrendingDown :size="16" /></span>
+          <p class="mt-4 text-[12px] font-medium text-subtle">Gastos no período</p>
+          <p class="mt-0.5 truncate text-[22px] font-semibold tabular-nums tracking-[-0.025em] text-ink">{{ privateMoney(store.reportingExpenseCents) }}</p>
+        </article>
+        <!-- Gradiente fixo: o branco continua legível mesmo com o violeta claro do tema escuro -->
+        <article v-else-if="widget.id === 'daily_budget'" class="overflow-hidden rounded-[16px] bg-gradient-to-br from-violet-600 to-indigo-700 p-4 text-white shadow-card">
+          <span class="grid size-9 place-items-center rounded-[10px] bg-white/20"><CalendarClock :size="16" /></span>
+          <p class="mt-4 text-[12px] font-medium text-white/75">Posso gastar hoje</p>
+          <p class="mt-0.5 truncate text-[22px] font-semibold tabular-nums tracking-[-0.025em]">{{ privateMoney(store.dailyBudgetCents) }}</p>
+        </article>
+        <article v-else-if="widget.id === 'month_balance'" class="p-4" :class="groupCard">
+          <span class="grid size-9 place-items-center rounded-[10px] bg-emerald-500/15 text-emerald-500"><Landmark :size="16" /></span>
+          <p class="mt-4 text-[12px] font-medium text-subtle">Resultado do período</p>
+          <p class="mt-0.5 truncate text-[22px] font-semibold tabular-nums tracking-[-0.025em] text-ink">{{ privateMoney(store.reportingBalanceCents) }}</p>
+        </article>
         <div v-else-if="widget.id === 'recurring'"><RecurringSection /></div>
-        <article v-else-if="widget.id === 'insights'" class="pingo-card p-5"><div class="flex items-start justify-between"><div><p class="text-sm font-semibold text-brand">Leituras do Pingo</p><h3 class="text-xl font-extrabold">Saúde financeira</h3></div><Gauge :size="23" /></div><div class="mt-5 grid grid-cols-2 gap-3"><div class="rounded-2xl bg-muted p-4"><ShieldCheck :size="16" class="text-subtle" /><p class="mt-2 text-2xl font-extrabold">{{ store.financialHealthScore }}<span class="text-sm text-subtle">/100</span></p><p class="text-xs font-bold text-brand">{{ scoreLabel }}</p></div><div class="rounded-2xl bg-muted p-4"><Sparkles :size="16" class="text-subtle" /><p class="mt-2 truncate text-lg font-extrabold">{{ privateMoney(store.fixedMonthlyCommitmentCents) }}</p><p class="text-xs text-subtle">Fixos previstos</p></div></div></article>
+        <article v-else-if="widget.id === 'insights'" class="p-4" :class="groupCard">
+          <div class="flex items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-[10px] bg-amber-500/15 text-amber-500"><Gauge :size="16" /></span>
+            <div class="min-w-0">
+              <p class="text-[12px] font-medium text-subtle">Leituras do Pingo</p>
+              <h3 class="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">Saúde financeira</h3>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3">
+            <div class="rounded-[12px] bg-muted p-3">
+              <ShieldCheck :size="15" class="text-subtle" />
+              <p class="mt-2 text-[22px] font-semibold tabular-nums tracking-[-0.03em] text-ink">
+                {{ store.financialHealthScore }}<span class="text-[12px] font-medium text-subtle">/100</span>
+              </p>
+              <p class="text-[12px] font-semibold text-brand">{{ scoreLabel }}</p>
+            </div>
+            <div class="rounded-[12px] bg-muted p-3">
+              <Sparkles :size="15" class="text-subtle" />
+              <p class="mt-2 truncate text-[15px] font-semibold tabular-nums tracking-[-0.02em] text-ink">{{ privateMoney(store.fixedMonthlyCommitmentCents) }}</p>
+              <p class="text-[12px] text-subtle">Fixos previstos</p>
+            </div>
+          </div>
+        </article>
       </div>
     </TransitionGroup>
 
-    <section v-if="!widgetVisible('available_balance') && !widgetVisible('net_worth') && !widgetVisible('history') && !visibleOptionalWidgets.length" class="mt-8 grid min-h-72 place-items-center rounded-[2rem] border border-dashed border-line bg-surface p-8 text-center"><div><LayoutGrid :size="38" class="mx-auto text-brand" /><h2 class="mt-4 text-xl font-extrabold">Seu início está vazio</h2><p class="mt-1 text-sm text-subtle">Reative apenas os blocos que você quer acompanhar.</p><button class="mt-4 rounded-2xl bg-brand px-5 py-3 font-bold text-white" @click="customizing = true">Personalizar</button></div></section>
+    <!-- Estado vazio -->
+    <section
+      v-if="!widgetVisible('available_balance') && !widgetVisible('net_worth') && !widgetVisible('history') && !visibleOptionalWidgets.length"
+      class="mt-8 grid min-h-64 place-items-center rounded-[16px] bg-surface p-8 text-center shadow-card"
+    >
+      <div>
+        <span class="mx-auto grid size-12 place-items-center rounded-[14px] bg-brand-soft text-brand">
+          <LayoutGrid :size="22" />
+        </span>
+        <h2 class="mt-4 text-[19px] font-semibold tracking-[-0.02em] text-ink">Seu início está vazio</h2>
+        <p class="mt-1 text-[13px] text-subtle">Reative apenas os blocos que você quer acompanhar.</p>
+        <button
+          type="button"
+          class="pingo-interactive mt-4 h-11 rounded-[12px] bg-brand px-5 text-[14px] font-semibold text-white"
+          @click="customizing = true"
+        >
+          Personalizar
+        </button>
+      </div>
+    </section>
+
+    <!-- Botão flutuante (somente mobile, acima da barra inferior) -->
+    <button
+      type="button"
+      class="pingo-interactive fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-brand text-white shadow-float sm:hidden"
+      aria-label="Nova transação"
+      @click="emit('newTransaction', 'expense', 'transaction')"
+    >
+      <Plus :size="24" stroke-width="2.5" />
+    </button>
   </main>
 
-  <AddTransactionModal v-if="showModal" :categories="store.categories" :cards="store.debitCards" :vaults="store.vaults" :transaction="editingTransaction" @close="showModal = false; editingTransaction = null" @save="save" @save-recurring="saveRecurring" @send-to-vault="sendToVault" @delete="deletingTransaction = $event" />
-  <EditBalanceModal v-if="showBalanceEditor" :current-balance="centsToDecimal(store.availableBalanceCents)" @close="showBalanceEditor = false" @save="editBalance" />
-  <ConfirmDialog v-if="deletingTransaction" title="Excluir transação?" :message="`“${deletingTransaction.description}” será removida e os saldos serão recalculados.`" confirm-label="Excluir transação" :busy="deleting" @cancel="deletingTransaction = null" @confirm="confirmDelete" />
-  <BankStatementImport v-if="showStatementImport" :categories="store.categories" :cards="store.debitCards" :transactions="store.transactions" :busy="importingStatement" @close="showStatementImport = false" @import="importStatement" />
+  <AddTransactionModal
+    v-if="showModal"
+    :categories="store.categories"
+    :cards="store.debitCards"
+    :vaults="store.vaults"
+    :transaction="editingTransaction"
+    @close="showModal = false; editingTransaction = null"
+    @save="save"
+    @save-recurring="saveRecurring"
+    @send-to-vault="sendToVault"
+    @delete="deletingTransaction = $event"
+  />
+  <EditBalanceModal
+    v-if="showBalanceEditor"
+    :current-balance="centsToDecimal(store.availableBalanceCents)"
+    @close="showBalanceEditor = false"
+    @save="editBalance"
+  />
+  <ConfirmDialog
+    v-if="deletingTransaction"
+    title="Excluir transação?"
+    :message="`“${deletingTransaction.description}” será removida e os saldos serão recalculados.`"
+    confirm-label="Excluir transação"
+    :busy="deleting"
+    @cancel="deletingTransaction = null"
+    @confirm="confirmDelete"
+  />
+  <BankStatementImport
+    v-if="showStatementImport"
+    :categories="store.categories"
+    :cards="store.debitCards"
+    :transactions="store.transactions"
+    :busy="importingStatement"
+    @close="showStatementImport = false"
+    @import="importStatement"
+  />
 </template>

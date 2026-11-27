@@ -6,6 +6,7 @@
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento Vite para Web |
 | `npm run build` | Checagem de tipos Vue/TypeScript e build Web de produção |
+| `npm run lint` | Regras ESLint para TypeScript, Vue e JavaScript |
 | `npm run preview` | Servir a build localmente para inspeção |
 | `npm test` | Executar Vitest uma vez |
 | `npm run test:watch` | Executar Vitest em modo observação |
@@ -35,7 +36,7 @@ Para uma alteração, rode o teste direcionado primeiro e depois os comandos apl
 
 ## Integração contínua
 
-O workflow `.github/workflows/ci.yml` roda em push/PR para `main` e manualmente. Ele instala Node 22 e dependências do frontend, executa `npm test` e `npm run build`; para Rust, instala dependências Tauri do Linux e roda `cargo fmt --check`, `cargo check --locked` e `cargo test --locked`.
+O workflow `.github/workflows/ci.yml` roda em push/PR para `main` e `release/**`, além de execução manual. Ele instala Node 22 e dependências do frontend, executa testes, lint, build e confere a versão do cache do service worker; para Rust, instala dependências Tauri do Linux e roda `cargo fmt --check`, `cargo check --locked` e `cargo test --locked`.
 
 ## Mudanças de esquema
 

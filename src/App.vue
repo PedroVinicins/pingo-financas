@@ -88,6 +88,13 @@ const pageSwipeStyle = computed(() => {
 function applyTheme() {
   document.documentElement.classList.toggle('dark', isDark.value)
   document.documentElement.style.colorScheme = isDark.value ? 'dark' : 'light'
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.appendChild(meta)
+  }
+  meta.content = isDark.value ? '#000000' : '#F2F2F7'
 }
 function navigate(view: PrimaryView, smooth = true) {
   if (view !== 'accounts') walletFocusCardId.value = undefined
@@ -386,33 +393,166 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-if="!securityReady" class="fixed inset-0 z-[200] grid min-h-dvh place-items-center bg-hero px-6 text-center text-white"><div><img src="/pingo-icon.svg" alt="" class="mx-auto size-16 rounded-3xl" /><RefreshCw class="mx-auto mt-6 animate-spin text-violet-300" :size="24" /><h1 class="mt-3 text-xl font-extrabold">Protegendo seu Pingo</h1></div></main>
-  <main v-else-if="securityError" class="fixed inset-0 z-[200] grid min-h-dvh place-items-center bg-hero px-6 text-center text-white"><div class="w-full max-w-sm"><LockKeyhole class="mx-auto text-rose-300" :size="32" /><h1 class="mt-4 text-2xl font-extrabold">Não foi possível conferir a proteção</h1><p class="mt-2 text-sm text-white/60">{{ securityError }}</p><button class="mt-6 min-h-12 cursor-pointer rounded-2xl bg-brand px-5 font-bold" @click="initializeSecurity"><RefreshCw :size="17" class="mr-1 inline" /> Tentar novamente</button></div></main>
-  <main v-else-if="privacyCovered" class="fixed inset-0 z-[200] grid min-h-dvh place-items-center bg-hero px-6 text-center text-white"><div><img src="/pingo-icon.svg" alt="" class="mx-auto size-16 rounded-3xl" /><LockKeyhole class="mx-auto mt-6 text-violet-300" :size="24" /><h1 class="mt-3 text-xl font-extrabold">Conteúdo protegido</h1></div></main>
-  <AppLockGate v-else-if="appLocked" :biometric-available="biometricAvailable" :biometric-label="biometricLabel" :busy="unlockBusy" :error="unlockError" :retry-after-seconds="retryAfterSeconds" @submit="unlockWithPin" @biometric="unlockWithBiometric" />
-  <div v-else class="min-h-dvh overflow-x-clip bg-canvas pb-28 text-ink lg:pb-0" :class="store.preferences.economyMode ? 'pingo-economy' : ''">
-    <a href="#main-content" class="fixed left-3 top-3 z-[150] -translate-y-24 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-surface transition focus:translate-y-0">Pular para o conteúdo</a>
-    <div v-if="!isOnline" class="safe-top sticky top-0 z-[60] flex items-center justify-center gap-2 bg-amber-300 px-4 py-2 text-center text-xs font-bold text-amber-950" role="status"><WifiOff :size="15" /> Sem internet — seus dados locais continuam disponíveis.</div>
+  <!-- Splash de proteção -->
+  <main
+    v-if="!securityReady"
+    class="fixed inset-0 z-[200] grid min-h-dvh place-items-center bg-hero px-6 text-center text-white"
+    role="status"
+  >
+    <div>
+      <img src="/pingo-icon.svg" alt="" class="mx-auto size-[72px] rounded-[20px] shadow-float" />
+      <RefreshCw class="mx-auto mt-7 animate-spin text-violet-300" :size="22" aria-hidden="true" />
+      <h1 class="mt-3 text-[17px] font-semibold tracking-[-0.02em]">Protegendo seu Pingo</h1>
+    </div>
+  </main>
 
-    <DesktopSidebar v-if="store.initialized" :active-view="activeView" :display-name="displayName" @navigate="navigate" @add="openComposer" />
+  <!-- Erro de segurança -->
+  <main v-else-if="securityError" class="fixed inset-0 z-[200] grid min-h-dvh place-items-center bg-hero px-6 text-center text-white">
+    <div class="w-full max-w-sm rounded-[20px] bg-surface p-7 text-ink shadow-float">
+      <LockKeyhole class="mx-auto text-danger" :size="28" aria-hidden="true" />
+      <h1 class="mt-4 text-[20px] font-semibold tracking-[-0.02em]">Não foi possível conferir a proteção</h1>
+      <p class="mt-2 text-[13px] leading-relaxed text-subtle">{{ securityError }}</p>
+      <button
+        type="button"
+        class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] bg-brand px-5 text-[14px] font-semibold text-white transition hover:bg-brand-pressed"
+        @click="initializeSecurity"
+      >
+        <RefreshCw :size="16" /> Tentar novamente
+      </button>
+    </div>
+  </main>
 
-    <div v-if="store.initialized" class="fixed right-6 top-5 z-30 hidden items-center gap-2 lg:flex">
-      <button v-if="canInstallWebApp" class="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface px-3 text-xs font-bold" @click="installApp"><Download :size="16" /> Instalar</button>
+  <!-- Conteúdo protegido -->
+  <main
+    v-else-if="privacyCovered"
+    class="fixed inset-0 z-[200] grid min-h-dvh place-items-center bg-hero px-6 text-center text-white"
+    role="status"
+  >
+    <div>
+      <img src="/pingo-icon.svg" alt="" class="mx-auto size-[72px] rounded-[20px] shadow-float" />
+      <LockKeyhole class="mx-auto mt-7 text-violet-300" :size="22" aria-hidden="true" />
+      <h1 class="mt-3 text-[17px] font-semibold tracking-[-0.02em]">Conteúdo protegido</h1>
+    </div>
+  </main>
+
+  <!-- Bloqueio -->
+  <AppLockGate
+    v-else-if="appLocked"
+    :biometric-available="biometricAvailable"
+    :biometric-label="biometricLabel"
+    :busy="unlockBusy"
+    :error="unlockError"
+    :retry-after-seconds="retryAfterSeconds"
+    @submit="unlockWithPin"
+    @biometric="unlockWithBiometric"
+  />
+
+  <!-- Shell principal -->
+  <div
+    v-else
+    class="min-h-dvh overflow-x-clip bg-canvas pb-28 text-ink lg:pb-0"
+    :class="store.preferences.economyMode ? 'pingo-economy' : ''"
+  >
+    <!-- Skip link -->
+    <a
+      href="#main-content"
+      class="fixed left-3 top-3 z-[150] -translate-y-24 rounded-[10px] bg-ink px-4 py-2 text-[13px] font-semibold text-surface transition focus:translate-y-0"
+    >
+      Pular para o conteúdo
+    </a>
+
+    <!-- Banner offline -->
+    <div
+      v-if="!isOnline"
+      class="sticky top-0 z-[60] flex items-center justify-center gap-2 border-b border-warning/30 bg-warning/15 px-4 py-2 text-center text-[12px] font-medium text-warning"
+      role="status"
+    >
+      <WifiOff :size="14" /> Sem internet. Seus dados locais continuam disponíveis.
     </div>
 
-    <div v-if="hasWebUpdate" class="fixed inset-x-0 top-0 z-[70] bg-brand px-4 py-2 text-white lg:left-[248px]"><div class="mx-auto flex max-w-[1440px] items-center justify-between gap-3 text-xs font-bold"><span>Uma atualização do Pingo está pronta.</span><button class="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5" @click="applyWebUpdate"><RefreshCw :size="13" /> Atualizar</button></div></div>
+    <!-- Sidebar desktop -->
+    <DesktopSidebar
+      v-if="store.initialized"
+      :active-view="activeView"
+      :display-name="displayName"
+      @navigate="navigate"
+      @add="openComposer"
+    />
 
-    <main v-if="store.isInitializing" id="main-content" class="grid min-h-dvh place-items-center px-6 text-center lg:ml-[248px]">
-      <div><img src="/pingo-icon.svg" alt="" class="mx-auto size-16 rounded-3xl" /><RefreshCw class="mx-auto mt-6 animate-spin text-brand" :size="24" /><h1 class="mt-3 text-xl font-extrabold">Abrindo seu Pingo</h1><p class="mt-1 text-sm text-subtle">Conferindo saldos, porquinhos e compromissos…</p></div>
-    </main>
-    <main v-else-if="bootError" id="main-content" class="grid min-h-dvh place-items-center px-6 py-12 text-center lg:ml-[248px]">
-      <div class="pingo-card max-w-md p-7"><h1 class="text-2xl font-extrabold">Não foi possível abrir seus dados</h1><p class="mt-2 text-sm text-subtle">{{ bootError }}</p><button class="mt-6 rounded-2xl bg-brand px-5 py-3 font-bold text-white" @click="initializeApp"><RefreshCw :size="17" class="mr-1 inline" /> Tentar novamente</button><p class="mt-4 text-xs text-subtle">Nenhum dado foi apagado.</p></div>
+    <!-- Instalar app -->
+    <div v-if="store.initialized && canInstallWebApp" class="fixed bottom-6 right-6 z-30 hidden lg:flex">
+      <button
+        type="button"
+        class="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-[13px] font-semibold text-ink shadow-float transition hover:bg-muted/60"
+        @click="installApp"
+      >
+        <Download :size="15" class="text-brand" /> Instalar Pingo
+      </button>
+    </div>
+
+    <!-- Atualização disponível -->
+    <Transition
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="-translate-y-2 opacity-0"
+      leave-active-class="transition duration-150 ease-in"
+      leave-to-class="-translate-y-2 opacity-0"
+    >
+      <div
+        v-if="hasWebUpdate"
+        class="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[70] flex justify-center px-4 lg:left-[240px]"
+      >
+        <div class="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-[13px] shadow-float">
+          <span class="min-w-0 truncate font-medium text-ink">Uma atualização do Pingo está pronta.</span>
+          <button
+            type="button"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[12px] font-semibold text-white"
+            @click="applyWebUpdate"
+          >
+            <RefreshCw :size="13" /> Atualizar
+          </button>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- Carregando -->
+    <main
+      v-if="store.isInitializing"
+      id="main-content"
+      class="grid min-h-dvh place-items-center px-6 text-center lg:ml-[240px]"
+    >
+      <div>
+        <img src="/pingo-icon.svg" alt="" class="mx-auto size-16 rounded-[18px] shadow-float" />
+        <RefreshCw class="mx-auto mt-6 animate-spin text-brand" :size="22" aria-hidden="true" />
+        <h1 class="mt-3 text-[17px] font-semibold tracking-[-0.02em]">Abrindo seu Pingo</h1>
+        <p class="mt-1 text-[13px] text-subtle">Conferindo saldos, porquinhos e compromissos…</p>
+      </div>
     </main>
 
+    <!-- Erro de boot -->
+    <main
+      v-else-if="bootError"
+      id="main-content"
+      class="grid min-h-dvh place-items-center px-6 py-12 text-center lg:ml-[240px]"
+    >
+      <div class="w-full max-w-md rounded-[20px] bg-surface p-7 shadow-card">
+        <h1 class="text-[20px] font-semibold tracking-[-0.02em] text-ink">Não foi possível abrir seus dados</h1>
+        <p class="mt-2 text-[13px] leading-relaxed text-subtle">{{ bootError }}</p>
+        <button
+          type="button"
+          class="mt-6 inline-flex min-h-11 items-center gap-2 rounded-[12px] bg-brand px-5 text-[14px] font-semibold text-white transition hover:bg-brand-pressed"
+          @click="initializeApp"
+        >
+          <RefreshCw :size="16" /> Tentar novamente
+        </button>
+        <p class="mt-4 text-[12px] text-subtle">Nenhum dado foi apagado.</p>
+      </div>
+    </main>
+
+    <!-- View ativa -->
     <div
       v-else-if="store.initialized"
       id="main-content"
-      class="min-w-0 touch-pan-y lg:ml-[248px]"
+      class="min-w-0 touch-pan-y lg:ml-[240px]"
       :class="pageSwipeOffset !== 0 || pageSwipeAnimating ? 'will-change-transform' : ''"
       :style="pageSwipeStyle"
       @touchstart.passive="handleTouchStart"
@@ -421,24 +561,97 @@ onBeforeUnmount(() => {
       @touchcancel.passive="handleTouchCancel"
       @transitionend="handlePageSwipeTransitionEnd"
     >
-      <AccountsView v-if="activeView === 'accounts'" :focus-card-id="walletFocusCardId" :initial-section="accountsSection" @quick-expense="openQuickExpense" />
-      <DashboardView v-else-if="activeView === 'home'" @new-transaction="openComposer" @navigate="navigate" />
-      <ExpensesSavingsView v-else-if="activeView === 'analytics'" />
-      <AppSettings v-else embedded />
+      <div :key="activeView" class="pingo-view">
+        <AccountsView
+          v-if="activeView === 'accounts'"
+          :focus-card-id="walletFocusCardId"
+          :initial-section="accountsSection"
+          @quick-expense="openQuickExpense"
+        />
+        <DashboardView v-else-if="activeView === 'home'" @new-transaction="openComposer" @navigate="navigate" />
+        <ExpensesSavingsView v-else-if="activeView === 'analytics'" />
+        <AppSettings v-else embedded />
+      </div>
     </div>
 
+    <!-- Bottom nav -->
     <MobileBottomNav v-if="store.initialized" :active-view="activeView" @navigate="navigate" />
-    <AddTransactionModal v-if="showTransactionComposer && store.initialized" :key="`${composerKind}-${composerFlow}`" :categories="store.categories" :cards="store.debitCards" :vaults="store.vaults" :initial-kind="composerKind" :initial-flow="composerFlow" @close="showTransactionComposer = false" @save="saveTransaction" @save-recurring="saveRecurring" @send-to-vault="sendToVault" />
-    <QuickExpenseSheet v-if="showQuickExpense && store.initialized" :key="quickCardId ?? 'generic'" :categories="store.categories" :cards="store.debitCards" :recent-category-ids="store.recentExpenseCategoryIds" :initial-card-id="quickCardId" @close="closeQuickExpense" @save="saveQuickExpense" />
 
-    <Transition enter-active-class="transition duration-200 ease-pingo" enter-from-class="translate-y-4 opacity-0" leave-active-class="transition duration-200 ease-pingo" leave-to-class="translate-y-4 opacity-0">
-      <aside v-if="store.pingoMessage" class="fixed bottom-28 left-4 right-4 z-[90] mx-auto flex max-w-md items-start gap-3 rounded-[1.4rem] border border-line bg-hero p-4 text-white shadow-float lg:bottom-6 lg:left-[264px]" role="status"><img src="/pingo-icon.svg" alt="" class="size-10 shrink-0 rounded-2xl" /><div class="min-w-0 flex-1"><p class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-300"><Sparkles :size="13" /> Pingo diz</p><p class="mt-1 text-sm font-semibold leading-relaxed">{{ store.pingoMessage }}</p></div><button class="grid size-8 shrink-0 place-items-center rounded-xl bg-white/10" aria-label="Fechar mensagem" @click="store.dismissPingoMessage"><X :size="16" /></button></aside>
+    <!-- Modais -->
+    <AddTransactionModal
+      v-if="showTransactionComposer && store.initialized"
+      :key="`${composerKind}-${composerFlow}`"
+      :categories="store.categories"
+      :cards="store.debitCards"
+      :vaults="store.vaults"
+      :initial-kind="composerKind"
+      :initial-flow="composerFlow"
+      @close="showTransactionComposer = false"
+      @save="saveTransaction"
+      @save-recurring="saveRecurring"
+      @send-to-vault="sendToVault"
+    />
+    <QuickExpenseSheet
+      v-if="showQuickExpense && store.initialized"
+      :key="quickCardId ?? 'generic'"
+      :categories="store.categories"
+      :cards="store.debitCards"
+      :recent-category-ids="store.recentExpenseCategoryIds"
+      :initial-card-id="quickCardId"
+      @close="closeQuickExpense"
+      @save="saveQuickExpense"
+    />
+
+    <!-- Toast do Pingo -->
+    <Transition
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="translate-y-3 opacity-0"
+      leave-active-class="transition duration-150 ease-in"
+      leave-to-class="translate-y-3 opacity-0"
+    >
+      <aside
+        v-if="store.pingoMessage"
+        class="fixed bottom-28 left-4 right-4 z-[90] mx-auto flex max-w-md items-start gap-3 rounded-[20px] bg-hero/90 p-3.5 pr-3 text-white shadow-float backdrop-blur-xl lg:bottom-6 lg:left-[256px]"
+        role="status"
+      >
+        <img src="/pingo-icon.svg" alt="" class="size-10 shrink-0 rounded-[11px]" />
+        <div class="min-w-0 flex-1">
+          <p class="flex items-center gap-1.5 text-[12px] font-semibold text-violet-300">
+            <Sparkles :size="12" /> Pingo diz
+          </p>
+          <p class="mt-0.5 text-[14px] font-medium leading-snug">{{ store.pingoMessage }}</p>
+        </div>
+        <button
+          type="button"
+          class="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"
+          aria-label="Fechar mensagem"
+          @click="store.dismissPingoMessage"
+        >
+          <X :size="14" />
+        </button>
+      </aside>
     </Transition>
+
     <AppFeedback />
   </div>
 </template>
 
 <style>
-.pingo-economy *, .pingo-economy *::before, .pingo-economy *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
-.pingo-economy .backdrop-blur-xl, .pingo-economy .backdrop-blur-sm, .pingo-economy .backdrop-blur-\[2px\] { backdrop-filter: none !important; }
+/* Modo economia de animações */
+.pingo-economy *,
+.pingo-economy *::before,
+.pingo-economy *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+
+/* Fade de entrada entre views (somente opacidade) */
+.pingo-view {
+  animation: pingo-view-in 180ms ease-out;
+}
+@keyframes pingo-view-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 </style>

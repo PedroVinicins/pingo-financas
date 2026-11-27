@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { Image, FileUp, ShieldCheck, X } from 'lucide-vue-next'
+import { FileUp, ShieldCheck } from 'lucide-vue-next'
 import type { DigitalWalletItemKind, NewDigitalWalletItemInput } from '../types/finance'
 import AppModal from './AppModal.vue'
 
@@ -9,11 +9,23 @@ const emit = defineEmits<{ close: []; save: [input: NewDigitalWalletItemInput] }
 const error = ref('')
 const reading = ref(false)
 const form = reactive({
-  kind: 'ticket' as DigitalWalletItemKind, title: '', issuer: '', notes: '', qrValue: '',
-  fileName: null as string | null, mimeType: null as string | null,
-  fileDataUrl: null as string | null, expiresAt: '',
+  kind: 'ticket' as DigitalWalletItemKind,
+  title: '',
+  issuer: '',
+  notes: '',
+  qrValue: '',
+  fileName: null as string | null,
+  mimeType: null as string | null,
+  fileDataUrl: null as string | null,
+  expiresAt: '',
 })
 const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+
+const kinds: { id: DigitalWalletItemKind; label: string }[] = [
+  { id: 'ticket', label: 'Ingresso' },
+  { id: 'document', label: 'Documento' },
+  { id: 'qr_code', label: 'QR' },
+]
 
 function pickFile(event: Event) {
   const input = event.target as HTMLInputElement
@@ -37,21 +49,176 @@ function submit() {
   if (props.busy || reading.value) return
   if (!form.title.trim()) { error.value = 'Dê um nome para este item.'; return }
   emit('save', {
-    kind: form.kind, title: form.title.trim(), issuer: form.issuer.trim(), notes: form.notes.trim(),
-    qrValue: form.qrValue.trim() || null, fileName: form.fileName, mimeType: form.mimeType,
-    fileDataUrl: form.fileDataUrl, expiresAt: form.expiresAt || null,
+    kind: form.kind,
+    title: form.title.trim(),
+    issuer: form.issuer.trim(),
+    notes: form.notes.trim(),
+    qrValue: form.qrValue.trim() || null,
+    fileName: form.fileName,
+    mimeType: form.mimeType,
+    fileDataUrl: form.fileDataUrl,
+    expiresAt: form.expiresAt || null,
   })
 }
 </script>
 
 <template>
-  <AppModal as="form" aria-labelledby="digital-wallet-title" root-class="z-[90]" panel-class="p-5 sm:max-w-lg sm:p-6" :closeable="!busy" @close="emit('close')" @submit="submit">
-      <div class="flex items-start justify-between gap-3"><div><p class="text-sm font-bold text-violet-600">Carteira ao vivo</p><h2 id="digital-wallet-title" class="break-words text-xl font-black">Criar cartão com sua imagem</h2><p class="mt-1 text-xs text-slate-500">Escolha uma foto da galeria para usar como capa.</p></div><button type="button" :disabled="busy" class="pingo-modal-close" aria-label="Fechar" @click="emit('close')"><X :size="19" /></button></div>
-      <div class="mt-5 grid gap-4 sm:grid-cols-2"><label class="grid gap-1.5 text-sm font-bold">Tipo<select v-model="form.kind" class="rounded-xl border border-slate-200 bg-transparent px-3 py-3 dark:border-slate-700"><option value="ticket">Ingresso / passagem</option><option value="document">Documento pessoal</option><option value="qr_code">QR Code</option><option value="other">Outro</option></select></label><label class="grid gap-1.5 text-sm font-bold">Validade<input v-model="form.expiresAt" type="date" class="rounded-xl border border-slate-200 bg-transparent px-3 py-3 dark:border-slate-700" /></label><label class="grid gap-1.5 text-sm font-bold sm:col-span-2">Nome<input v-model="form.title" maxlength="100" class="rounded-xl border border-slate-200 bg-transparent px-3 py-3 dark:border-slate-700" placeholder="Ex.: Ingresso do show" /></label><label class="grid gap-1.5 text-sm font-bold sm:col-span-2">Emissor<input v-model="form.issuer" maxlength="100" class="rounded-xl border border-slate-200 bg-transparent px-3 py-3 dark:border-slate-700" placeholder="Empresa ou órgão (opcional)" /></label><label class="grid gap-1.5 text-sm font-bold sm:col-span-2">Conteúdo do QR / código<input v-model="form.qrValue" maxlength="2000" class="rounded-xl border border-slate-200 bg-transparent px-3 py-3 dark:border-slate-700" placeholder="Opcional" /></label><label class="grid gap-1.5 text-sm font-bold sm:col-span-2">Observações<textarea v-model="form.notes" maxlength="500" rows="3" class="resize-none rounded-xl border border-slate-200 bg-transparent px-3 py-3 dark:border-slate-700"></textarea></label></div>
-      <div v-if="form.fileDataUrl && form.mimeType?.startsWith('image/')" class="relative mt-4 aspect-[1.586/1] overflow-hidden rounded-[1.5rem] bg-slate-950"><img :src="form.fileDataUrl" alt="Prévia da capa" class="absolute inset-0 size-full object-cover" /><span class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-slate-950/10"></span><span class="absolute inset-x-4 bottom-4 truncate text-sm font-black text-white">{{ form.title || 'Prévia do cartão ao vivo' }}</span></div>
-      <label class="mt-4 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 p-4 dark:border-violet-900"><Image v-if="!form.fileName" :size="22" class="text-violet-600" /><FileUp v-else :size="22" class="text-violet-600" /><span class="min-w-0"><strong class="block truncate text-sm">{{ reading ? 'Lendo arquivo…' : form.fileName || 'Escolher foto da galeria ou PDF' }}</strong><span class="block text-xs text-slate-500">JPG, PNG, WebP ou PDF · até 3 MB</span></span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="sr-only" @change="pickFile" /></label>
-      <div class="mt-4 flex gap-3 rounded-2xl bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"><ShieldCheck :size="19" class="shrink-0" /><p>O arquivo fica somente neste dispositivo. O Pingo não valida identidade nem substitui o documento original.</p></div>
-      <p v-if="error || saveError" class="mt-3 text-sm font-bold text-rose-600" role="alert">{{ error || saveError }}</p>
-      <button type="submit" :disabled="reading || busy" class="pingo-modal-footer btn mt-5 min-h-12 w-full rounded-2xl border-0 bg-violet-500 font-black text-white disabled:cursor-wait disabled:opacity-50">{{ busy ? 'Guardando…' : 'Guardar na carteira' }}</button>
+  <AppModal
+    as="form"
+    aria-labelledby="digital-wallet-title"
+    variant="stacked"
+    grabber
+    footer-sticky
+    root-class="z-[90]"
+    panel-class="sm:max-w-lg"
+    :closeable="!busy"
+    @close="emit('close')"
+    @submit="submit"
+  >
+    <!-- Header iOS: Cancelar | Carteira ao vivo | Salvar -->
+    <template #header>
+      <button
+        type="button"
+        :disabled="busy"
+        class="text-[15px] font-normal text-brand disabled:opacity-40"
+        @click="emit('close')"
+      >
+        Cancelar
+      </button>
+      <h2 id="digital-wallet-title" class="text-[17px] font-semibold text-ink">Carteira ao vivo</h2>
+      <button
+        type="submit"
+        :disabled="busy || reading"
+        class="text-[15px] font-semibold text-brand disabled:opacity-40"
+      >
+        Salvar
+      </button>
+    </template>
+
+    <!-- Corpo rolável -->
+    <div class="grid gap-6 px-4 pb-6 pt-2">
+      <!-- Seletor segmentado de tipo -->
+      <section>
+        <div class="grid grid-cols-3 gap-1 rounded-[14px] bg-muted p-1">
+          <button
+            v-for="kind in kinds"
+            :key="kind.id"
+            type="button"
+            class="min-h-11 rounded-[10px] px-2 text-[13px] font-semibold transition"
+            :class="form.kind === kind.id ? 'bg-surface text-ink shadow-sm' : 'text-subtle'"
+            @click="form.kind = kind.id"
+          >
+            {{ kind.label }}
+          </button>
+        </div>
+      </section>
+
+      <!-- Área de upload -->
+      <section>
+        <label class="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-line bg-canvas px-4 py-6 text-center transition hover:border-brand">
+          <FileUp :size="26" class="text-brand" />
+          <strong class="text-[15px] font-semibold text-ink">
+            {{ reading ? 'Lendo arquivo…' : form.fileName || 'Escolher foto ou PDF' }}
+          </strong>
+          <span class="text-[12px] text-subtle">JPG, PNG, WebP ou PDF · até 3 MB</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            class="sr-only"
+            :disabled="busy || reading"
+            @change="pickFile"
+          />
+        </label>
+
+        <!-- Prévia da imagem escolhida -->
+        <div
+          v-if="form.fileDataUrl && form.mimeType?.startsWith('image/')"
+          class="relative mt-3 aspect-[1.586/1] overflow-hidden rounded-[20px] bg-ink"
+        >
+          <img :src="form.fileDataUrl" alt="Prévia da capa" class="absolute inset-0 size-full object-cover" />
+          <span class="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/20 to-ink/10"></span>
+          <span class="absolute inset-x-4 bottom-4 truncate text-sm font-semibold text-white">
+            {{ form.title || 'Prévia do cartão ao vivo' }}
+          </span>
+        </div>
+      </section>
+
+      <!-- Lista agrupada: dados -->
+      <section>
+        <div class="overflow-hidden rounded-[20px] bg-surface">
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Título</span>
+            <input
+              v-model="form.title"
+              maxlength="100"
+              placeholder="Show · Arena"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Emissor</span>
+            <input
+              v-model="form.issuer"
+              maxlength="100"
+              placeholder="Ticketmaster"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Valor do QR</span>
+            <input
+              v-model="form.qrValue"
+              maxlength="2000"
+              placeholder="ABC-2026-0042"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            />
+          </label>
+          <label class="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span class="w-28 shrink-0 text-[15px] text-ink">Validade</span>
+            <input
+              v-model="form.expiresAt"
+              type="date"
+              class="min-w-0 flex-1 bg-transparent text-right text-[15px] text-ink focus:outline-none"
+            />
+          </label>
+          <label class="flex items-start gap-3 px-4 py-3">
+            <span class="w-28 shrink-0 pt-0.5 text-[15px] text-ink">Notas</span>
+            <textarea
+              v-model="form.notes"
+              maxlength="500"
+              rows="2"
+              placeholder="Portão 3"
+              class="min-w-0 flex-1 resize-none bg-transparent text-right text-[15px] text-ink placeholder:text-subtle focus:outline-none"
+            ></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- Aviso de privacidade -->
+      <div class="flex gap-3 rounded-[16px] bg-warning/10 p-4 text-[13px] leading-relaxed text-ink">
+        <ShieldCheck :size="18" class="mt-0.5 shrink-0 text-warning" />
+        <p>O arquivo fica somente neste dispositivo. O Pingo não valida identidade nem substitui o documento original.</p>
+      </div>
+
+      <!-- Erro -->
+      <p
+        v-if="error || saveError"
+        class="rounded-[12px] bg-danger-soft p-3 text-[13px] font-medium text-danger"
+        role="alert"
+      >
+        {{ error || saveError }}
+      </p>
+    </div>
+
+    <!-- Rodapé sticky -->
+    <template #footer>
+      <button
+        type="submit"
+        :disabled="reading || busy"
+        class="min-h-12 w-full rounded-[14px] bg-brand px-5 text-[15px] font-semibold text-white transition hover:bg-brand-pressed disabled:cursor-wait disabled:opacity-50"
+      >
+        {{ busy ? 'Salvando…' : 'Salvar na carteira' }}
+      </button>
+    </template>
   </AppModal>
 </template>

@@ -38,6 +38,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "iOS": {
+      "developmentTeam": "X4R54Q84NU",
+      "minimumSystemVersion": "15.0"
+    },
     "android": {
       "minSdkVersion": 24,
       "versionCode": 15002,
