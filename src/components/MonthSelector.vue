@@ -35,13 +35,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown)
     <!-- Trigger -->
     <button
       type="button"
-      class="flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-4 text-[12px] font-semibold tracking-[0.06em] text-ink shadow-sm transition hover:bg-muted/60"
+      class="flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-[12px] font-semibold tracking-[0.06em] text-ink shadow-sm transition hover:bg-muted/60"
       :aria-expanded="open"
       aria-haspopup="dialog"
       @click="open = !open"
     >
       <span>{{ label }}</span>
-      <span class="hidden text-subtle sm:inline">{{ year }}</span>
+      <span class="text-subtle">{{ year }}</span>
       <ChevronDown :size="14" class="text-subtle transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
     </button>
 

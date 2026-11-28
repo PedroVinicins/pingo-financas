@@ -227,21 +227,21 @@ async function confirmRemoval() {
           <div class="mt-4 grid grid-cols-2 gap-2">
             <button
               type="button"
-              class="flex items-center justify-center gap-2 rounded-[12px] bg-ink px-3 py-2.5 text-[13px] font-semibold text-white transition hover:bg-ink/90"
+              class="pingo-interactive flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-positive px-3 py-2.5 text-[13px] font-semibold text-white"
               @click="openMovement(vault, 'deposit')"
             >
               <ArrowDownToLine :size="16" /> Conta → Cofre
             </button>
             <button
               type="button"
-              class="flex items-center justify-center gap-2 rounded-[12px] border border-line bg-surface px-3 py-2.5 text-[13px] font-semibold text-ink transition hover:bg-muted/60"
+              class="pingo-interactive flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-warning/15 px-3 py-2.5 text-[13px] font-semibold text-warning"
               @click="openMovement(vault, 'withdraw')"
             >
               <ArrowUpFromLine :size="16" /> Cofre → Conta
             </button>
             <button
               type="button"
-              class="col-span-2 flex items-center justify-center gap-2 rounded-[12px] bg-vault-soft px-3 py-2.5 text-[13px] font-semibold text-vault transition hover:bg-vault/15"
+              class="pingo-interactive col-span-2 flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-vault-soft px-3 py-2.5 text-[13px] font-semibold text-vault"
               @click="correctingVault = vault"
             >
               <CircleDollarSign :size="16" /> Pingou errado? Corrigir valor

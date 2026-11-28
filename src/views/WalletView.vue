@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import {
   Building2, CalendarDays, Check, FileText, Link2, Palette, Plus, QrCode,
-  ReceiptText, Smartphone, Snowflake, Star, Trash2, WalletCards, Zap,
+  Smartphone, Snowflake, Star, Trash2, WalletCards, Zap,
 } from 'lucide-vue-next'
 import AddDebitCardModal from '../components/AddDebitCardModal.vue'
 import CardStyleEditor from '../components/CardStyleEditor.vue'
@@ -12,9 +12,10 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import AddDigitalWalletItemModal from '../components/AddDigitalWalletItemModal.vue'
 import AddWalletEntryMenu from '../components/AddWalletEntryMenu.vue'
 import AddTransactionModal from '../components/AddTransactionModal.vue'
+import EditBalanceModal from '../components/EditBalanceModal.vue'
 import MediaLightbox from '../components/MediaLightbox.vue'
 import AppModal from '../components/AppModal.vue'
-import { decimalToCents, useFinanceStore } from '../stores/financeStore'
+import { centsToDecimal, decimalToCents, useFinanceStore } from '../stores/financeStore'
 import { privateCurrencyCents } from '../services/currency'
 import { quickWalletLink, requestCardHomeShortcut } from '../services/quickLaunch'
 import type {
@@ -39,6 +40,7 @@ const removing = ref(false)
 const manualShortcut = ref('')
 const shortcutInput = ref<HTMLInputElement | null>(null)
 const showAddWalletItem = ref(false)
+const showBalanceEditor = ref(false)
 const cardSaving = ref(false)
 const cardSaveError = ref('')
 const walletItemSaving = ref(false)
@@ -51,8 +53,11 @@ const previewingWalletItem = ref<DigitalWalletItem | null>(null)
 const showAllHistory = ref(false)
 
 // Classes reaproveitadas (mesmo visual do Início)
-const groupCard = 'overflow-hidden rounded-[16px] bg-surface shadow-card'
+const groupCard = 'overflow-hidden rounded-[20px] bg-surface shadow-card'
 const sectionTitle = 'text-[12px] font-bold uppercase tracking-[0.12em] text-subtle'
+
+function openEntryMenu() { showAddMenu.value = true }
+defineExpose({ openEntryMenu })
 
 watchEffect(() => {
   if (store.digitalWalletItems.some((item) => item.id === selectedWalletItemId.value)) return
@@ -63,16 +68,14 @@ watchEffect(() => {
 watch(() => props.focusCardId, (id) => {
   if (id && store.debitCards.some((card) => card.id === id)) selectCard(id)
 }, { immediate: true })
-// Ao trocar de cartão, o histórico volta ao resumo curto
-watch(selectedCardId, () => { showAllHistory.value = false })
-
 const selectedCard = computed(() => store.debitCards.find((card) => card.id === selectedCardId.value) ?? null)
 const selectedWalletItem = computed(() => store.digitalWalletItems.find((item) => item.id === selectedWalletItemId.value) ?? null)
 const walletEntriesCount = computed(() => store.debitCards.length + store.digitalWalletItems.length)
 const selectedTransactions = computed(() => selectedCard.value ? store.getTransactionsForCard(selectedCard.value.id) : [])
-const visibleTransactions = computed(() => showAllHistory.value
-  ? selectedTransactions.value
-  : selectedTransactions.value.slice(0, HISTORY_PREVIEW))
+const accountHistory = computed(() => store.sortedTransactions)
+const visibleHistory = computed(() => showAllHistory.value
+  ? accountHistory.value
+  : accountHistory.value.slice(0, HISTORY_PREVIEW))
 const monthSpentCents = computed(() => selectedCard.value ? store.currentMonthExpensesByDebitCard.get(selectedCard.value.id) ?? 0n : 0n)
 const totalSpentCents = computed(() => selectedCard.value ? store.expensesByDebitCard.get(selectedCard.value.id) ?? 0n : 0n)
 const averagePurchaseCents = computed(() => selectedTransactions.value.length ? totalSpentCents.value / BigInt(selectedTransactions.value.length) : 0n)
@@ -185,6 +188,12 @@ async function addWalletItem(input: NewDigitalWalletItemInput) {
     walletItemSaveError.value = store.reportError(cause, 'Não foi possível guardar o item.')
   } finally { walletItemSaving.value = false }
 }
+async function saveAccountBalance(amount: string) {
+  try {
+    await store.setAvailableBalance(amount)
+    showBalanceEditor.value = false
+  } catch (cause) { store.reportError(cause, 'Não foi possível ajustar o saldo da conta.') }
+}
 async function deleteWalletItem() {
   if (!removingWalletItem.value) return
   try {
@@ -229,18 +238,11 @@ function displayDate(value: string) {
       <p class="min-w-0 text-[13px] leading-relaxed text-subtle">
         Cartões de pagamento, ingressos, documentos e QR Codes no mesmo lugar.
       </p>
-      <button
-        type="button"
-        class="pingo-interactive hidden h-10 shrink-0 items-center gap-2 rounded-[11px] bg-brand px-4 text-[13px] font-semibold text-white sm:inline-flex"
-        @click="showAddMenu = true"
-      >
-        <Plus :size="16" /> Novo cartão
-      </button>
     </div>
 
     <template v-if="walletEntriesCount">
       <!-- Carrossel -->
-      <section class="mt-4" aria-label="Cartões e itens da carteira">
+      <section class="mt-4" aria-label="Cartões da carteira">
         <div class="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-5 pt-1 sm:mx-0 sm:px-0" data-no-page-swipe>
           <!-- Cartões de débito -->
           <button
@@ -253,50 +255,6 @@ function displayDate(value: string) {
             @click="selectCard(card.id)"
           >
             <DebitCardVisual :card="card" />
-          </button>
-
-          <!-- Itens ao vivo -->
-          <button
-            v-for="item in store.digitalWalletItems"
-            :key="item.id"
-            type="button"
-            class="relative aspect-[1.586/1] w-[82vw] max-w-[340px] shrink-0 snap-center overflow-hidden rounded-[24px] text-left shadow-float transition duration-200 ease-out"
-            :class="selectedWalletItemId === item.id ? 'opacity-100' : 'scale-[.97] opacity-60'"
-            :aria-label="isImageItem(item) ? `Abrir imagem de ${item.title}` : `Selecionar ${item.title}`"
-            @click="openWalletItem(item)"
-          >
-            <img
-              v-if="isImageItem(item)"
-              :src="item.fileDataUrl ?? undefined"
-              :alt="`Capa de ${item.title}`"
-              class="absolute inset-0 size-full object-cover"
-            />
-            <span
-              class="absolute inset-0"
-              :class="isImageItem(item)
-                ? 'bg-gradient-to-t from-black/75 via-black/25 to-black/10'
-                : 'bg-gradient-to-br from-violet-600 via-violet-600 to-indigo-700'"
-            />
-            <span class="relative flex h-full min-w-0 flex-col justify-between p-5 text-white">
-              <span class="flex items-start justify-between gap-3">
-                <span class="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white/20 backdrop-blur-sm">
-                  <QrCode v-if="item.kind === 'qr_code'" :size="22" />
-                  <FileText v-else :size="22" />
-                </span>
-                <span class="shrink-0 rounded-full bg-black/30 px-2 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm">
-                  Ao vivo
-                </span>
-              </span>
-              <span class="min-w-0">
-                <span class="block truncate text-[11px] font-bold uppercase tracking-[0.12em] text-white/75">
-                  {{ walletKindLabel(item.kind) }}
-                </span>
-                <strong class="mt-1 block truncate text-[17px] font-semibold" :title="item.title">{{ item.title }}</strong>
-                <span class="mt-1 block truncate text-[12px] text-white/75" :title="item.issuer || 'Disponível offline'">
-                  {{ item.issuer || 'Disponível offline' }}
-                </span>
-              </span>
-            </span>
           </button>
 
           <!-- Adicionar -->
@@ -314,51 +272,6 @@ function displayDate(value: string) {
 
       <!-- ===== Cartão de débito selecionado ===== -->
       <template v-if="selectedCard">
-        <!-- Histórico logo após a seleção da conta para ficar visível sem passar pelos ajustes do cartão -->
-        <section class="mt-1 min-w-0" aria-labelledby="wallet-history-title">
-          <div class="mb-2 flex items-end justify-between gap-3 px-1">
-            <div class="min-w-0">
-              <h3 id="wallet-history-title" class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">Histórico da conta</h3>
-              <p class="mt-0.5 truncate text-[12px] text-subtle">
-                {{ selectedTransactions.length }} {{ selectedTransactions.length === 1 ? 'compra' : 'compras' }} com {{ selectedCard.name }}
-              </p>
-            </div>
-            <button
-              v-if="selectedTransactions.length > HISTORY_PREVIEW"
-              type="button"
-              class="min-h-10 shrink-0 px-1 text-[13px] font-semibold text-brand hover:underline"
-              @click="showAllHistory = !showAllHistory"
-            >
-              {{ showAllHistory ? 'Ver menos' : `Ver todas (${selectedTransactions.length})` }}
-            </button>
-          </div>
-
-          <div v-if="selectedTransactions.length" :class="groupCard">
-            <TransactionList
-              :transactions="visibleTransactions"
-              :categories="store.categories"
-              :cards="store.debitCards"
-              editable
-              @edit="editingTransaction = $event"
-            />
-          </div>
-          <div v-else class="grid place-items-center rounded-[16px] bg-surface px-6 py-8 text-center shadow-card">
-            <div class="max-w-xs">
-              <span class="mx-auto grid size-11 place-items-center rounded-[14px] bg-brand-soft text-brand"><ReceiptText :size="21" /></span>
-              <h4 class="mt-3 text-[15px] font-semibold text-ink">Nenhum lançamento nesta conta</h4>
-              <p class="mt-1 text-[13px] text-subtle">As compras registradas com “{{ selectedCard.name }}” aparecem aqui.</p>
-              <button
-                type="button"
-                :disabled="selectedCard.isFrozen"
-                class="pingo-interactive mt-3 h-10 rounded-[11px] bg-brand px-4 text-[13px] font-semibold text-white disabled:opacity-40"
-                @click="emit('quickExpense', selectedCard.id)"
-              >
-                Registrar um gasto
-              </button>
-            </div>
-          </div>
-        </section>
-
         <!-- Identificação + números -->
         <section :class="groupCard">
           <div class="flex items-start justify-between gap-3 p-4 sm:p-5">
@@ -377,7 +290,7 @@ function displayDate(value: string) {
             </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-4 sm:px-5 sm:pb-5">
+          <div class="grid grid-cols-3 gap-2 px-4 pb-4 sm:px-5 sm:pb-5">
             <div class="min-w-0 overflow-hidden rounded-[12px] bg-muted p-3">
               <p class="truncate text-[11px] font-bold uppercase tracking-[0.1em] text-subtle">Este mês</p>
               <p class="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink" :title="money(monthSpentCents)">{{ money(monthSpentCents) }}</p>
@@ -387,12 +300,8 @@ function displayDate(value: string) {
               <p class="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink" :title="money(averagePurchaseCents)">{{ money(averagePurchaseCents) }}</p>
             </div>
             <div class="min-w-0 overflow-hidden rounded-[12px] bg-muted p-3">
-              <p class="truncate text-[11px] font-bold uppercase tracking-[0.1em] text-subtle">Compras</p>
+              <p class="truncate text-[11px] font-bold uppercase tracking-[0.1em] text-subtle">Total de compras</p>
               <p class="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink">{{ selectedTransactions.length }}</p>
-            </div>
-            <div class="min-w-0 overflow-hidden rounded-[12px] bg-muted p-3">
-              <p class="truncate text-[11px] font-bold uppercase tracking-[0.1em] text-subtle">Total gasto</p>
-              <p class="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink" :title="money(totalSpentCents)">{{ money(totalSpentCents) }}</p>
             </div>
           </div>
 
@@ -417,20 +326,11 @@ function displayDate(value: string) {
           <div class="grid grid-cols-4 gap-1 border-t border-line px-2 py-3">
             <button
               type="button"
-              :disabled="selectedCard.isFrozen"
-              class="pingo-interactive flex flex-col items-center gap-1.5 rounded-[12px] px-1 py-1.5 disabled:opacity-40"
-              @click="emit('quickExpense', selectedCard.id)"
-            >
-              <span class="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"><Zap :size="17" /></span>
-              <span class="text-[11px] font-semibold text-ink">Gasto</span>
-            </button>
-            <button
-              type="button"
               class="pingo-interactive flex flex-col items-center gap-1.5 rounded-[12px] px-1 py-1.5"
               @click="showStyleEditor = true"
             >
               <span class="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"><Palette :size="17" /></span>
-              <span class="text-[11px] font-semibold text-ink">Estilo</span>
+              <span class="text-[11px] font-semibold text-ink">Personalizar</span>
             </button>
             <button
               type="button"
@@ -442,20 +342,36 @@ function displayDate(value: string) {
             </button>
             <button
               type="button"
-              :disabled="shortcutBusy"
-              class="pingo-interactive flex flex-col items-center gap-1.5 rounded-[12px] px-1 py-1.5 disabled:opacity-50"
-              @click="createHomeShortcut"
+              :disabled="selectedCard.isDefault"
+              class="pingo-interactive flex flex-col items-center gap-1.5 rounded-[12px] px-1 py-1.5 disabled:opacity-40"
+              @click="makeDefault"
             >
-              <span class="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"><Smartphone :size="17" /></span>
-              <span class="text-[11px] font-semibold text-ink">{{ shortcutBusy ? 'Criando…' : copied ? 'Pedido' : 'Atalho' }}</span>
+              <span class="grid size-10 place-items-center rounded-full bg-warning/15 text-warning"><Star :size="17" /></span>
+              <span class="text-[11px] font-semibold text-ink">Principal</span>
+            </button>
+            <button
+              type="button"
+              class="pingo-interactive flex flex-col items-center gap-1.5 rounded-[12px] px-1 py-1.5"
+              @click="showRemoveConfirmation = true"
+            >
+              <span class="grid size-10 place-items-center rounded-full bg-danger-soft text-danger"><Trash2 :size="17" /></span>
+              <span class="text-[11px] font-semibold text-ink">Remover</span>
             </button>
           </div>
+          <button
+            type="button"
+            :disabled="selectedCard.isFrozen"
+            class="pingo-interactive mx-4 mb-4 flex min-h-11 w-[calc(100%-2rem)] items-center justify-center gap-2 rounded-[14px] bg-brand px-4 text-[13px] font-semibold text-white disabled:opacity-40 sm:mx-5 sm:w-[calc(100%-2.5rem)]"
+            @click="emit('quickExpense', selectedCard.id)"
+          >
+            <Zap :size="16" /> Registrar gasto neste cartão
+          </button>
         </section>
 
         <!-- Resumo da conta e ferramentas do cartão -->
         <div class="mt-4 grid gap-4">
           <div class="grid min-w-0 content-start gap-4">
-            <aside class="rounded-[16px] bg-hero p-5 text-white shadow-card">
+            <aside class="rounded-[20px] bg-hero p-5 text-white shadow-card">
               <Building2 :size="20" aria-hidden="true" />
               <p class="mt-5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/55">Saldo da conta</p>
               <p class="mt-1 truncate text-[28px] font-bold tabular-nums tracking-[-0.03em]">{{ money(store.balanceCents) }}</p>
@@ -476,6 +392,15 @@ function displayDate(value: string) {
                 >
                   <span class="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-soft text-brand"><Check :size="16" /></span>
                   <span class="min-w-0 flex-1 text-[14px] font-semibold text-ink">Tornar principal</span>
+                </button>
+                <button
+                  type="button"
+                  :disabled="shortcutBusy"
+                  class="flex min-h-[52px] w-full items-center gap-3 px-4 text-left transition hover:bg-muted disabled:opacity-50"
+                  @click="createHomeShortcut"
+                >
+                  <span class="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-soft text-brand"><Smartphone :size="16" /></span>
+                  <span class="min-w-0 flex-1 text-[14px] font-semibold text-ink">{{ shortcutBusy ? 'Criando atalho…' : copied ? 'Atalho solicitado' : 'Atalho na tela inicial' }}</span>
                 </button>
                 <button
                   type="button"
@@ -553,10 +478,44 @@ function displayDate(value: string) {
           </p>
         </div>
       </section>
+      <section v-if="store.digitalWalletItems.length" class="mt-6" aria-labelledby="live-wallet-title">
+        <div class="mb-3 flex items-end justify-between gap-3 px-1">
+          <div>
+            <h3 id="live-wallet-title" class="text-[16px] font-semibold text-ink">Carteira ao vivo</h3>
+            <p class="mt-0.5 text-[12px] text-subtle">Ingressos e comprovantes salvos neste dispositivo.</p>
+          </div>
+          <span class="rounded-full bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-600 dark:text-violet-300">{{ store.digitalWalletItems.length }} itens</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            v-for="item in store.digitalWalletItems"
+            :key="item.id"
+            type="button"
+            class="relative min-h-36 overflow-hidden rounded-[20px] bg-violet-700 p-3 text-left text-white shadow-card transition active:scale-[0.98]"
+            :class="selectedWalletItemId === item.id ? 'ring-2 ring-brand ring-offset-2' : ''"
+            :aria-label="isImageItem(item) ? `Abrir imagem de ${item.title}` : `Selecionar ${item.title}`"
+            @click="openWalletItem(item)"
+          >
+            <img v-if="isImageItem(item)" :src="item.fileDataUrl ?? undefined" :alt="''" class="absolute inset-0 size-full object-cover" />
+            <span class="absolute inset-0 bg-gradient-to-br from-violet-900/70 via-violet-800/55 to-indigo-950/80" aria-hidden="true" />
+            <span class="relative flex h-full min-h-32 flex-col justify-between gap-4">
+              <span class="flex items-start justify-between gap-2">
+                <span class="grid size-9 place-items-center rounded-[12px] bg-white/20"><QrCode v-if="item.kind === 'qr_code'" :size="18" /><FileText v-else :size="18" /></span>
+                <span class="rounded-full bg-black/25 px-2 py-1 text-[9px] font-bold uppercase tracking-wide">Ao vivo</span>
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate text-[10px] font-medium text-white/75">{{ walletKindLabel(item.kind) }}</span>
+                <strong class="mt-0.5 block break-words text-[13px] leading-snug">{{ item.title }}</strong>
+                <span v-if="item.expiresAt" class="mt-1 block text-[10px] text-white/70">Até {{ displayDate(item.expiresAt) }}</span>
+              </span>
+            </span>
+          </button>
+        </div>
+      </section>
     </template>
 
     <!-- Estado vazio da carteira -->
-    <section v-else class="mt-6 grid min-h-[340px] place-items-center rounded-[16px] border border-dashed border-line bg-surface p-8 text-center shadow-card">
+    <section v-else class="mt-6 grid min-h-[340px] place-items-center rounded-[20px] border border-dashed border-line bg-surface p-8 text-center shadow-card">
       <div class="max-w-sm">
         <div class="mx-auto grid size-16 place-items-center rounded-[20px] bg-brand-soft text-brand">
           <WalletCards :size="28" />
@@ -573,19 +532,45 @@ function displayDate(value: string) {
       </div>
     </section>
 
-    <!-- Botão flutuante (somente mobile) -->
+    <section class="mt-7 min-w-0" aria-labelledby="account-history-title">
+      <div class="mb-2 flex items-end justify-between gap-3 px-1">
+        <div class="min-w-0">
+          <h3 id="account-history-title" class="text-[16px] font-semibold tracking-[-0.02em] text-ink">Histórico de transações</h3>
+          <p class="mt-0.5 text-[12px] text-subtle">{{ accountHistory.length }} {{ accountHistory.length === 1 ? 'lançamento' : 'lançamentos' }} da conta</p>
+        </div>
+        <button
+          v-if="accountHistory.length > HISTORY_PREVIEW"
+          type="button"
+          class="pingo-interactive min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft"
+          @click="showAllHistory = !showAllHistory"
+        >
+          {{ showAllHistory ? 'Ver menos' : 'Ver todas' }}
+        </button>
+      </div>
+      <div :class="groupCard">
+        <TransactionList
+          :transactions="visibleHistory"
+          :categories="store.categories"
+          :cards="store.debitCards"
+          editable
+          @edit="editingTransaction = $event"
+        />
+      </div>
+    </section>
+
     <button
+      v-if="walletEntriesCount"
       type="button"
-      class="pingo-interactive fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-brand text-white shadow-float sm:hidden"
-      aria-label="Novo cartão"
-      @click="showAddMenu = true"
+      class="pingo-interactive mt-5 min-h-11 rounded-full px-4 text-[13px] font-semibold text-brand hover:bg-brand-soft"
+      @click="showBalanceEditor = true"
     >
-      <Plus :size="24" stroke-width="2.5" />
+      Editar saldo da conta
     </button>
   </main>
 
   <!-- Modais -->
   <AddWalletEntryMenu v-if="showAddMenu" @close="showAddMenu = false" @card="addDebitCardChoice" @live="addLiveCardChoice" />
+  <EditBalanceModal v-if="showBalanceEditor" :current-balance="centsToDecimal(store.availableBalanceCents)" @close="showBalanceEditor = false" @save="saveAccountBalance" />
   <AddDebitCardModal v-if="showAddCard" :existing-cards-count="store.debitCards.length" :busy="cardSaving" :save-error="cardSaveError" @close="closeAddCard" @save="addCard" />
   <CardStyleEditor v-if="showStyleEditor && selectedCard" :card="selectedCard" @close="showStyleEditor = false" @save="saveStyle" />
   <ConfirmDialog v-if="showRemoveConfirmation && selectedCard" title="Remover cartão?" :message="`“${selectedCard.name}” sairá da carteira. As despesas já registradas continuarão no histórico geral, sem vínculo com o cartão.`" confirm-label="Remover cartão" :busy="removing" @cancel="showRemoveConfirmation = false" @confirm="removeCard" />

@@ -512,7 +512,7 @@ onBeforeUnmount(() => window.removeEventListener(APP_LOCK_CHANGED_EVENT, appLock
             <div class="mt-5 grid gap-3 text-[13px] text-ink">
               <p class="flex items-center gap-2"><ShieldCheck :size="17" class="text-brand" /> Importações processadas localmente</p>
               <p class="flex items-center gap-2"><Database :size="17" class="text-brand" /> Sem conexão bancária automática</p>
-              <p class="flex items-center gap-2"><Smartphone :size="17" class="text-brand" /> Pingo 0.15.1</p>
+              <p class="flex items-center gap-2"><Smartphone :size="17" class="text-brand" /> Pingo 0.15.3</p>
             </div>
           </article>
 

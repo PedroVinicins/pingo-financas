@@ -450,7 +450,7 @@ onBeforeUnmount(() => {
   <!-- Shell principal -->
   <div
     v-else
-    class="min-h-dvh overflow-x-clip bg-canvas pb-28 text-ink lg:pb-0"
+    class="min-h-dvh overflow-x-clip bg-canvas pb-[calc(7rem+env(safe-area-inset-bottom))] text-ink lg:pb-0"
     :class="store.preferences.economyMode ? 'pingo-economy' : ''"
   >
     <!-- Skip link -->
@@ -568,7 +568,7 @@ onBeforeUnmount(() => {
           :initial-section="accountsSection"
           @quick-expense="openQuickExpense"
         />
-        <DashboardView v-else-if="activeView === 'home'" @new-transaction="openComposer" @navigate="navigate" />
+        <DashboardView v-else-if="activeView === 'home'" @new-transaction="openComposer" @quick-expense="openQuickExpense" @navigate="navigate" />
         <ExpensesSavingsView v-else-if="activeView === 'analytics'" />
         <AppSettings v-else embedded />
       </div>

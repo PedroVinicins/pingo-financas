@@ -1,141 +1,106 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { RotateCcw, Search, SlidersHorizontal } from 'lucide-vue-next'
-import { useFinanceStore } from '../stores/financeStore'
-import type { TransactionFilters, TransactionType } from '../types/finance'
+import { Pencil, ReceiptText } from 'lucide-vue-next'
+import type { Category, DebitCard, Transaction } from '../types/finance'
+import { decimalToCents, useFinanceStore } from '../stores/financeStore'
+import { privateCurrencyCents } from '../services/currency'
+import CategoryIcon from './CategoryIcon.vue'
 
+const props = withDefaults(defineProps<{
+  transactions: Transaction[]
+  categories: Category[]
+  cards?: DebitCard[]
+  editable?: boolean
+}>(), {
+  cards: () => [],
+  editable: false,
+})
+
+const emit = defineEmits<{ edit: [transaction: Transaction] }>()
 const store = useFinanceStore()
-const months = Array.from({ length: 12 }, (_, index) => ({
-  value: index + 1,
-  label: new Intl.DateTimeFormat('pt-BR', { month: 'long' })
-    .format(new Date(2026, index, 1)).replace(/^./, (letter) => letter.toUpperCase()),
-}))
-const years = computed(() => [...new Set(store.transactions.map((item) => Number(item.date.slice(0, 4))))]
-  .filter(Number.isFinite)
-  .sort((a, b) => b - a))
-const availableCategories = computed(() => store.categories.filter((category) =>
-  !store.filters.kind || category.kind === store.filters.kind))
 
-function update(patch: Partial<TransactionFilters>) {
-  const next = { ...store.filters, ...patch }
-  for (const key of Object.keys(next) as (keyof TransactionFilters)[]) {
-    if (next[key] === '' || next[key] === undefined) delete next[key]
+function money(value: string) {
+  try {
+    return privateCurrencyCents(decimalToCents(value), store.preferences.currency, store.balanceHidden)
+  } catch {
+    return privateCurrencyCents(0n, store.preferences.currency, store.balanceHidden)
   }
-  if (patch.kind && store.filters.categoryId) {
-    const category = store.categories.find((item) => item.id === store.filters.categoryId)
-    if (category?.kind !== patch.kind) delete next.categoryId
-  }
-  store.setFilters(next)
 }
 
-function numberValue(value: string) { return value ? Number(value) : undefined }
+function categoryName(categoryId: string | null) {
+  return props.categories.find((category) => category.id === categoryId)?.name ?? 'Sem categoria'
+}
+
+function categoryFor(categoryId: string | null) {
+  return props.categories.find((category) => category.id === categoryId) ?? null
+}
+
+function cardName(cardId: string | null) {
+  if (!cardId) return null
+  const card = props.cards.find((item) => item.id === cardId)
+  return card ? `${card.name} ···· ${card.lastFour}` : 'Cartão removido'
+}
+
+function dateLabel(transaction: Transaction) {
+  const date = new Date(transaction.occurredAt ?? `${transaction.date}T12:00:00`)
+  const hasTime = Boolean(transaction.occurredAt)
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit', month: 'short', ...(hasTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+  }).format(date).replace('.', '')
+}
+
+function classificationLabel(transaction: Transaction) {
+  if (transaction.classification === 'refund') return 'Reembolso'
+  if (transaction.classification === 'transfer') return 'Transferência'
+  return null
+}
 </script>
 
 <template>
-  <section class="rounded-[16px] bg-canvas p-3">
-    <!-- Título -->
-    <div class="flex items-center gap-2 px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-subtle">
-      <SlidersHorizontal :size="13" /> Buscar e filtrar
-    </div>
+  <div v-if="transactions.length" class="min-w-0 divide-y divide-line">
+    <article
+      v-for="transaction in transactions"
+      :key="transaction.id"
+      class="grid min-h-[76px] min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4"
+    >
+      <CategoryIcon :category="categoryFor(transaction.categoryId)" :kind="transaction.kind" :size="19" />
 
-    <!-- Grid de filtros -->
-    <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.5fr_.65fr_.65fr_.9fr_auto]">
-      <!-- Busca -->
-      <label class="relative block">
-        <span class="sr-only">Buscar transação</span>
-        <Search
-          class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
-          :size="15"
-          aria-hidden="true"
-        />
-        <input
-          :value="store.filters.query ?? ''"
-          type="search"
-          placeholder="Descrição, categoria ou cartão"
-          class="h-11 w-full rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[14px] text-ink placeholder:text-subtle focus:border-brand focus:outline-none"
-          @input="update({ query: ($event.target as HTMLInputElement).value })"
-        />
-      </label>
+      <div class="min-w-0">
+        <p class="truncate text-[14px] font-semibold text-ink" :title="transaction.description">
+          {{ transaction.description || 'Lançamento' }}
+        </p>
+        <p class="mt-1 truncate text-[11px] leading-snug text-subtle">
+          {{ categoryName(transaction.categoryId) }} · {{ dateLabel(transaction) }}
+          <template v-if="cardName(transaction.debitCardId)"> · {{ cardName(transaction.debitCardId) }}</template>
+          <template v-if="classificationLabel(transaction)"> · {{ classificationLabel(transaction) }}</template>
+        </p>
+      </div>
 
-      <!-- Tipo -->
-      <label>
-        <span class="sr-only">Tipo</span>
-        <select
-          :value="store.filters.kind ?? ''"
-          class="h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
-          @change="update({ kind: (($event.target as HTMLSelectElement).value || undefined) as TransactionType | undefined })"
+      <div class="flex shrink-0 items-center gap-1.5">
+        <strong
+          class="max-w-[7.25rem] truncate text-right text-[13px] font-semibold tabular-nums sm:max-w-[10rem] sm:text-[14px]"
+          :class="transaction.kind === 'income' ? 'text-positive' : 'text-ink'"
+          :title="`${transaction.kind === 'income' ? '+' : '−'}${money(transaction.amount)}`"
         >
-          <option value="">Entradas e despesas</option>
-          <option value="expense">Só despesas</option>
-          <option value="income">Só entradas</option>
-        </select>
-      </label>
-
-      <!-- Mês -->
-      <label>
-        <span class="sr-only">Mês</span>
-        <select
-          :value="store.filters.month ?? ''"
-          class="h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
-          @change="update({ month: numberValue(($event.target as HTMLSelectElement).value) })"
+          {{ transaction.kind === 'income' ? '+' : '−' }}{{ money(transaction.amount) }}
+        </strong>
+        <button
+          v-if="editable"
+          type="button"
+          class="pingo-interactive grid size-11 shrink-0 place-items-center rounded-full text-subtle hover:bg-muted hover:text-ink"
+          :aria-label="`Editar ${transaction.description}`"
+          @click="emit('edit', transaction)"
         >
-          <option value="">Todos os meses</option>
-          <option v-for="month in months" :key="month.value" :value="month.value">{{ month.label }}</option>
-        </select>
-      </label>
+          <Pencil :size="16" />
+        </button>
+      </div>
+    </article>
+  </div>
 
-      <!-- Categoria -->
-      <label>
-        <span class="sr-only">Categoria</span>
-        <select
-          :value="store.filters.categoryId ?? ''"
-          class="h-11 w-full rounded-[10px] border border-line bg-surface px-3 text-[14px] font-semibold text-ink focus:border-brand focus:outline-none"
-          @change="update({ categoryId: ($event.target as HTMLSelectElement).value || undefined })"
-        >
-          <option value="">Todas as categorias</option>
-          <option v-for="category in availableCategories" :key="category.id" :value="category.id">{{ category.name }}</option>
-        </select>
-      </label>
-
-      <!-- Limpar -->
-      <button
-        v-if="store.hasActiveFilters"
-        type="button"
-        class="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-subtle transition hover:border-danger/30 hover:text-danger"
-        @click="store.setFilters({})"
-      >
-        <RotateCcw :size="14" /> Limpar
-      </button>
+  <div v-else class="grid min-h-48 place-items-center px-5 py-8 text-center text-subtle">
+    <div>
+      <ReceiptText class="mx-auto mb-3 text-brand" :size="28" />
+      <p class="text-[14px] font-semibold text-ink">Nenhuma transação ainda</p>
+      <p class="mt-1 text-[12px]">Os lançamentos aparecerão aqui.</p>
     </div>
-
-    <!-- Chips de ano -->
-    <div v-if="years.length > 1" class="mt-2 flex flex-wrap gap-1.5">
-      <button
-        type="button"
-        class="rounded-full px-3 py-1 text-[12px] font-semibold transition"
-        :class="
-          store.filters.year === undefined
-            ? 'bg-ink text-white'
-            : 'bg-surface text-subtle hover:bg-muted'
-        "
-        @click="update({ year: undefined })"
-      >
-        Todos os anos
-      </button>
-      <button
-        v-for="year in years"
-        :key="year"
-        type="button"
-        class="rounded-full px-3 py-1 text-[12px] font-semibold transition"
-        :class="
-          store.filters.year === year
-            ? 'bg-ink text-white'
-            : 'bg-surface text-subtle hover:bg-muted'
-        "
-        @click="update({ year })"
-      >
-        {{ year }}
-      </button>
-    </div>
-  </section>
+  </div>
 </template>

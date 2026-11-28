@@ -44,9 +44,9 @@ Adicione uma migration SQL numerada em `src-tauri/migrations/` para evoluir o ba
 
 ## Publicação
 
-O workflow de release é acionado por tags `v*.*.*` e confere que a versão do `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` corresponde à tag. O `versionCode` Android também deve ser incrementado para cada nova versão Android. A geração/publicação do APK pode exigir credenciais e configuração de assinatura fora do repositório.
+O workflow de release é acionado por tags `v*.*.*`, confere a versão do pacote e do Tauri e compila um APK debug ARM64 para anexar ao release. O `versionCode` Android também deve ser incrementado para cada nova versão Android. Builds de produção assinadas continuam exigindo uma chave Android protegida.
 
-O fluxo detalhado está em [RELEASE_ANDROID.md](../RELEASE_ANDROID.md), cujo número de versão usado nos exemplos é histórico e deve ser substituído pela versão em preparação. Para padrões de contribuição, veja [CONTRIBUTING.md](../CONTRIBUTING.md).
+O fluxo detalhado está em [RELEASE_ANDROID.md](../RELEASE_ANDROID.md), que usa a versão atual como exemplo e deve ser ajustado ao preparar uma nova release. Para padrões de contribuição, veja [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Cuidados com dados
 

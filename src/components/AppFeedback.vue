@@ -16,7 +16,7 @@ const store = useFinanceStore()
       <aside
         v-if="store.feedback"
         :key="store.feedback.id"
-        class="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[220] mx-auto flex max-w-md items-start gap-3 overflow-hidden rounded-[20px] border bg-surface p-4 shadow-float sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[min(26rem,calc(100vw-3rem))]"
+        class="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[220] mx-auto flex max-w-md items-start gap-3 overflow-hidden rounded-[22px] border border-white/25 bg-surface/85 p-4 shadow-float backdrop-blur-xl sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[min(26rem,calc(100vw-3rem))]"
         :class="{
           'border-positive/30 bg-positive-soft': store.feedback.tone === 'success',
           'border-danger/30 bg-danger-soft': store.feedback.tone === 'error',

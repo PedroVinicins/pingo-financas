@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CreditCard, PiggyBank } from 'lucide-vue-next'
+import { CreditCard, PiggyBank, Plus } from 'lucide-vue-next'
 import { useFinanceStore } from '../stores/financeStore'
 import WalletView from './WalletView.vue'
 import VaultsView from './VaultsView.vue'
@@ -17,6 +17,7 @@ const emit = defineEmits<{ quickExpense: [cardId?: string] }>()
 const store = useFinanceStore()
 const section = ref<Section>(props.initialSection)
 const tabRefs = ref<Record<Section, HTMLButtonElement | null>>({ wallet: null, vaults: null })
+const walletView = ref<{ openEntryMenu: () => void } | null>(null)
 
 // Cabeçalho "vivo": ganha vidro e borda assim que a página rola (igual ao Início)
 const scrolled = ref(false)
@@ -66,11 +67,21 @@ onBeforeUnmount(() => scrollObserver?.disconnect())
         ? 'border-[rgb(var(--color-border)/0.8)] bg-[rgb(var(--color-background)/0.82)] backdrop-blur-xl backdrop-saturate-150'
         : 'border-transparent bg-transparent'"
     >
-      <div class="mx-auto flex max-w-[1260px] items-center gap-3 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 lg:px-10">
-        <h1 class="min-w-0 flex-1 truncate text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink">Contas</h1>
-
+      <div class="mx-auto grid w-full max-w-[1260px] gap-3 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 lg:px-10">
+        <div class="flex items-center gap-3">
+          <h1 class="min-w-0 flex-1 truncate text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink">Contas</h1>
+          <button
+            v-if="section === 'wallet'"
+            type="button"
+            class="pingo-interactive grid size-11 shrink-0 place-items-center rounded-full bg-brand text-white shadow-sm"
+            aria-label="Adicionar à carteira"
+            @click="walletView?.openEntryMenu()"
+          >
+            <Plus :size="21" stroke-width="2.4" aria-hidden="true" />
+          </button>
+        </div>
         <div
-          class="relative grid shrink-0 grid-cols-2 rounded-[12px] bg-muted p-1"
+          class="relative grid w-full max-w-sm grid-cols-2 rounded-[12px] bg-muted p-1"
           role="tablist"
           aria-label="Seções de contas"
           @keydown="onTabKeydown"
@@ -115,6 +126,7 @@ onBeforeUnmount(() => scrollObserver?.disconnect())
     >
       <WalletView
         v-if="section === 'wallet'"
+        ref="walletView"
         :focus-card-id="focusCardId"
         @quick-expense="emit('quickExpense', $event)"
       />

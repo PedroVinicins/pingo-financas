@@ -35,6 +35,45 @@ jobs:
             fi
           done
 
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar componentes Android
+        shell: bash
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Configurar Rust para Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Instalar dependências Web
+        run: npm ci
+
+      - name: Inicializar projeto Android
+        run: npm run tauri android init
+
+      - name: Gerar APK debug ARM64
+        run: npm run android:build -- --debug --apk --target aarch64 --ci
+
+      - name: Nomear APK da release
+        shell: bash
+        run: cp src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk "pingo-${GITHUB_REF_NAME}-android-arm64-debug.apk"
+
       - name: Criar ou publicar a release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,3 +98,7 @@ jobs:
               -f make_latest=true \
               >/dev/null
           fi
+
+          gh release upload "${GITHUB_REF_NAME}" "pingo-${GITHUB_REF_NAME}-android-arm64-debug.apk" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber

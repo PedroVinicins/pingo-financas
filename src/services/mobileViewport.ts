@@ -20,6 +20,26 @@ export function calculateKeyboardViewport(
   }
 }
 
+function revealFocusedControl(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement) || !target.matches('input, textarea, select, [contenteditable="true"]')) return
+  const panel = target.closest<HTMLElement>('.pingo-modal-panel')
+  if (!panel) return
+
+  const scroller = target.closest<HTMLElement>('.pingo-modal-body') ?? panel
+  const controlBounds = target.getBoundingClientRect()
+  const scrollerBounds = scroller.getBoundingClientRect()
+  const inset = 16
+  const topOverflow = scrollerBounds.top + inset - controlBounds.top
+  const bottomOverflow = controlBounds.bottom - (scrollerBounds.bottom - inset)
+  const delta = topOverflow > 0 ? -topOverflow : bottomOverflow > 0 ? bottomOverflow : 0
+  if (delta === 0) return
+
+  scroller.scrollBy({
+    top: delta,
+    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  })
+}
+
 /**
  * Mantém uma única referência de viewport para todos os bottom sheets. O
  * Android WebView nem sempre atualiza `dvh` enquanto o teclado está aberto;
@@ -34,16 +54,7 @@ export function installMobileModalViewportSync() {
   }
   const keepFocusedFieldVisible = (event: FocusEvent) => {
     if (!window.matchMedia('(max-width: 639px)').matches) return
-    const target = event.target
-    if (!(target instanceof HTMLElement) || !target.closest('.pingo-modal-panel')) return
-    if (!target.matches('input, textarea, select, [contenteditable="true"]')) return
-    window.setTimeout(() => {
-      target.scrollIntoView?.({
-        block: 'center',
-        inline: 'nearest',
-        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      })
-    }, 180)
+    window.setTimeout(() => revealFocusedControl(event.target), 180)
   }
 
   update()
@@ -74,15 +85,7 @@ export function useKeyboardAwareModal() {
   }
 
   function keepFocusedFieldVisible(event: FocusEvent) {
-    const target = event.target
-    if (!(target instanceof HTMLElement)) return
-    window.setTimeout(() => {
-      target.scrollIntoView?.({
-        block: 'center',
-        inline: 'nearest',
-        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      })
-    }, 180)
+    window.setTimeout(() => revealFocusedControl(event.target), 180)
   }
 
   onMounted(() => {

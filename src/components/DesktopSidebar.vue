@@ -16,7 +16,7 @@ const initial = (props.displayName || '?').trim().charAt(0).toUpperCase()
 </script>
 
 <template>
-  <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 border-r border-line bg-surface px-5 py-6 lg:flex lg:flex-col">
+  <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 border-r border-slate-200 bg-white/70 px-5 py-6 backdrop-blur-lg dark:border-slate-800 dark:bg-surface/80 lg:flex lg:flex-col">
     <!-- Logo -->
     <button
       type="button"

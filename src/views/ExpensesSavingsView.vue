@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, CalendarClock, ChartPie, Clock3, Flame,
-  PiggyBank, Plus, ReceiptText, ShieldCheck, Sparkles, Target, TrendingDown, Wallet,
+  PiggyBank, Plus, ReceiptText, ShieldCheck, Sparkles, Target, Wallet,
 } from 'lucide-vue-next'
 import AddTransactionModal from '../components/AddTransactionModal.vue'
 import TransactionList from '../components/TransactionList.vue'
@@ -95,7 +95,7 @@ function categoryFor(id: string | null) { return store.categories.find((item) =>
 <template>
   <main class="mx-auto max-w-[1180px] px-4 pb-28 pt-4 sm:px-6 sm:py-6 lg:px-10 lg:pb-12">
     <!-- Cabeçalho -->
-    <header class="mb-5 flex items-end justify-between gap-4">
+    <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div class="min-w-0">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-brand">Análises</p>
         <h1 class="text-[26px] font-bold tracking-[-0.03em] text-ink sm:text-[30px]">Gastos &amp; economias</h1>
@@ -105,7 +105,7 @@ function categoryFor(id: string | null) { return store.categories.find((item) =>
       </div>
       <button
         type="button"
-        class="hidden min-h-11 shrink-0 items-center gap-2 rounded-[12px] bg-brand px-4 text-[14px] font-semibold text-white transition hover:bg-brand-pressed sm:flex"
+        class="pingo-interactive inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[14px] bg-brand px-4 text-[14px] font-semibold text-white sm:w-auto"
         aria-label="Adicionar lançamento"
         @click="showModal = true"
       >
@@ -114,7 +114,7 @@ function categoryFor(id: string | null) { return store.categories.find((item) =>
     </header>
 
     <!-- Card "Pingo analisou" -->
-    <section class="overflow-hidden rounded-[20px] bg-hero p-5 text-white shadow-card sm:p-6">
+    <section class="overflow-hidden rounded-[20px] bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-violet-950/90 p-5 text-white shadow-card backdrop-blur-xl sm:p-6">
       <div class="flex items-start gap-3">
         <img src="/pingo-icon.svg" alt="" class="size-10 shrink-0 rounded-[12px]" />
         <div class="min-w-0">
@@ -127,36 +127,30 @@ function categoryFor(id: string | null) { return store.categories.find((item) =>
     </section>
 
     <!-- Resumo -->
-    <section class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      <article class="rounded-[16px] bg-surface p-4 shadow-card">
+    <section class="mt-4 grid grid-cols-2 gap-3">
+      <article class="rounded-[20px] bg-surface p-4 shadow-card">
         <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-danger">
           <Flame :size="13" /> Gastou no período
         </div>
         <p class="mt-1.5 truncate text-[18px] font-semibold tabular-nums text-ink">{{ privateMoney(store.reportingExpenseCents) }}</p>
       </article>
-      <article class="rounded-[16px] bg-surface p-4 shadow-card">
+      <article class="rounded-[20px] bg-surface p-4 shadow-card">
         <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-brand">
           <ArrowDownLeft :size="13" /> Reembolsos
         </div>
         <p class="mt-1.5 truncate text-[18px] font-semibold tabular-nums text-ink">{{ privateMoney(store.reportingRefundCents) }}</p>
       </article>
-      <article class="rounded-[16px] bg-surface p-4 shadow-card">
+      <article class="rounded-[20px] bg-surface p-4 shadow-card">
         <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-positive">
           <ShieldCheck :size="13" /> Economizou
         </div>
         <p class="mt-1.5 truncate text-[18px] font-semibold tabular-nums text-ink">{{ privateMoney(safeSavingsCents) }}</p>
       </article>
-      <article class="rounded-[16px] bg-surface p-4 shadow-card">
+      <article class="rounded-[20px] bg-surface p-4 shadow-card">
         <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-vault">
           <PiggyBank :size="13" /> Nos porquinhos
         </div>
         <p class="mt-1.5 truncate text-[18px] font-semibold tabular-nums text-ink">{{ privateMoney(store.vaultTotalCents) }}</p>
-      </article>
-      <article class="rounded-[16px] bg-surface p-4 shadow-card">
-        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-warning">
-          <TrendingDown :size="13" /> Média diária
-        </div>
-        <p class="mt-1.5 truncate text-[18px] font-semibold tabular-nums text-ink">{{ privateMoney(store.reportingDailySpendingAverageCents) }}</p>
       </article>
     </section>
 

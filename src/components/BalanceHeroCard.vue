@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Eye, EyeOff } from 'lucide-vue-next'
+import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-vue-next'
 
 const props = withDefaults(defineProps<{
   balance: string
@@ -24,10 +24,13 @@ const balanceSize = computed(() => {
 </script>
 
 <template>
-  <article class="relative min-h-[310px] overflow-visible rounded-[24px] bg-hero p-6 text-white shadow-float sm:p-8 lg:min-h-[330px]">
+  <article class="relative min-h-[310px] overflow-visible rounded-[24px] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6 text-white shadow-float sm:p-8 lg:min-h-[330px]">
     <!-- Rótulo + mês -->
     <div class="relative flex items-center justify-between gap-3">
-      <p class="text-[13px] font-medium text-white/65">{{ balanceLabel }}</p>
+      <div>
+        <p class="text-[13px] font-semibold text-white/85">Saldo e patrimônio</p>
+        <p class="mt-0.5 text-[11px] font-medium text-white/55">{{ balanceLabel }}</p>
+      </div>
       <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">{{ month }}</p>
     </div>
 
@@ -41,7 +44,7 @@ const balanceSize = computed(() => {
         {{ balance }}
       </h2>
       <button
-        class="grid size-10 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white active:scale-95"
+        class="grid size-11 shrink-0 place-items-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white active:scale-[0.98]"
         :aria-label="hidden ? 'Mostrar valores' : 'Ocultar valores'"
         @click="emit('togglePrivacy')"
       >
@@ -54,7 +57,7 @@ const balanceSize = computed(() => {
     <div class="relative mt-7 h-1.5 overflow-hidden rounded-full bg-white/15">
       <div
         v-if="budgetProgress !== null"
-        class="h-full rounded-full bg-brand transition-[width] duration-500 ease-out"
+        class="h-full rounded-full bg-[#007AFF] transition-[width] duration-500 ease-out"
         :style="{ width: `${Math.min(100, Math.max(0, budgetProgress))}%` }"
       />
       <div v-else class="h-full w-12 rounded-full bg-white/30" />
@@ -66,11 +69,11 @@ const balanceSize = computed(() => {
     <!-- Entradas e Saídas -->
     <div class="relative mt-6 flex gap-8 sm:gap-12">
       <div class="min-w-0">
-        <p class="text-[12px] text-white/50">Entradas</p>
+        <p class="flex items-center gap-1.5 text-[12px] text-white/65"><ArrowDownLeft :size="14" aria-hidden="true" /> Entradas</p>
         <strong class="mt-1 block truncate text-[17px] font-semibold tabular-nums sm:text-lg" :title="income">{{ income }}</strong>
       </div>
       <div class="min-w-0">
-        <p class="text-[12px] text-white/50">Saídas</p>
+        <p class="flex items-center gap-1.5 text-[12px] text-white/65"><ArrowUpRight :size="14" aria-hidden="true" /> Saídas</p>
         <strong class="mt-1 block truncate text-[17px] font-semibold tabular-nums sm:text-lg" :title="expense">{{ expense }}</strong>
       </div>
     </div>

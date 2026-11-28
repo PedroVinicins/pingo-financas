@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.3 — Histórico e modais responsivos
+
+- corrige a exibição do histórico da Carteira para mostrar os lançamentos da conta selecionada sem cortes em diferentes larguras;
+- consolida os modais em um painel flexível com conteúdo rolável e ações sempre visíveis;
+- respeita safe areas, telas baixas e a viewport real quando o teclado móvel está aberto;
+- mantém o foco dentro da área rolável do modal ao abrir o teclado, evitando saltos na página;
+- publica APK Android debug ARM64 como asset do release;
+- atualiza Web/PWA, backup, Tauri e Android para a versão 0.15.3 (`versionCode` 15003).
+
 ## 0.15.2 — Importação com classificação e conciliação
 
 - classifica lançamentos como entrada, despesa, estorno/reembolso ou transferência, preservando esses dados no banco e nos backups;

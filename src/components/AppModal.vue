@@ -148,7 +148,7 @@ defineExpose({ panel })
         tabindex="-1"
         @submit="onSubmit"
       >
-        <div v-if="grabber && !isStacked" class="pingo-modal-grabber" aria-hidden="true" />
+        <div v-if="grabber" class="pingo-modal-grabber" aria-hidden="true" />
 
         <header v-if="$slots.header" class="pingo-modal-header">
           <slot name="header" />
@@ -165,84 +165,3 @@ defineExpose({ panel })
     </div>
   </Teleport>
 </template>
-
-<style scoped>
-.pingo-modal-backdrop {
-  background: rgba(15, 23, 42, .35);
-  backdrop-filter: blur(2px);
-}
-
-.pingo-modal-backdrop.pingo-modal-stacked {
-  background: var(--pingo-canvas);
-  backdrop-filter: none;
-}
-
-.pingo-modal-panel {
-  background: var(--pingo-surface);
-  border-radius: var(--pingo-radius-lg) var(--pingo-radius-lg) 0 0;
-  box-shadow: var(--pingo-shadow-float);
-  max-height: calc(100dvh - 2rem);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-@media (min-width: 640px) {
-  .pingo-modal-panel {
-    border-radius: var(--pingo-radius-lg);
-    max-height: calc(100dvh - 4rem);
-  }
-}
-
-.pingo-modal-panel--stacked {
-  width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.pingo-modal-panel--footer-sticky {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: 0;
-}
-
-.pingo-modal-body {
-  min-height: 0;
-}
-
-.pingo-modal-body--scroll {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 1.25rem 1rem;
-}
-
-.pingo-modal-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: .75rem;
-  padding: .75rem 1rem;
-  border-bottom: 1px solid var(--pingo-line);
-}
-.pingo-modal-header > :first-child { justify-self: start; }
-.pingo-modal-header > :last-child  { justify-self: end; }
-
-.pingo-modal-grabber {
-  width: 40px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--pingo-line);
-  margin: .5rem auto 0;
-}
-
-.pingo-modal-sticky-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  padding: .75rem 1rem calc(.75rem + var(--pingo-safe-bottom));
-  background: var(--pingo-surface);
-  border-top: 1px solid var(--pingo-line);
-}
-</style>

@@ -12,6 +12,16 @@ A proposta é unir a velocidade de um app de carteira no celular com ferramentas
 
 Consulte a [documentação completa](./docs/Pingo.md), com guias para [começar o projeto](./docs/start-projeto.md), [funcionalidades](./docs/funcionalidades.md), [mobile](./docs/funcionalidades-mobile.md), [arquitetura](./docs/arquitetura.md), [dados e persistência](./docs/dados-e-persistencia.md), [importação e backup](./docs/importacao-e-backup.md) e [desenvolvimento e validação](./docs/desenvolvimento-e-validacao.md).
 
+## Destaques da versão 0.15.3
+
+- histórico da Carteira mostra os lançamentos da conta selecionada com escala mais estável em telas pequenas e grandes;
+- modais mantêm cabeçalho e ações acessíveis enquanto somente o conteúdo rola, inclusive com teclado aberto e em telas baixas;
+- foco em campos acompanha a área visível do teclado sem deslocar a página ao fundo;
+- release Android inclui APK debug ARM64 para instalação e avaliação;
+- Android `versionCode` 15003 e cache Web atualizado automaticamente pela versão do pacote.
+
+Baixe o [APK Android ARM64 da versão 0.15.3](https://github.com/PedroVinicins/pingo-financas/releases/download/v0.15.3/pingo-v0.15.3-android-arm64-debug.apk) na página de [releases](https://github.com/PedroVinicins/pingo-financas/releases).
+
 ## Destaques da versão 0.15.2
 
 - importação de extratos identifica entradas, despesas, reembolsos e transferências;
